@@ -714,6 +714,61 @@ export class CodeApplication extends Disposable {
 		});
 	}
 
+	/**
+	 * When AmypoCoder starts for the first time after being updated, clear the Chromium
+	 * HTTP cache, code caches, service worker / cache storage (webviews) and our V8
+	 * code cache so nothing from the previously installed version is served.
+	 */
+	private async clearAmypoCachesOnVersionChange(): Promise<void> {
+		const currentVersion = this.productService.amypoAppVersion;
+		if (!currentVersion) {
+			return;
+		}
+
+		const markerPath = join(this.environmentMainService.userDataPath, 'amypo-app-version');
+		let lastVersion: string | undefined;
+		try {
+			lastVersion = (await fs.promises.readFile(markerPath, 'utf8')).trim();
+		} catch {
+			// first launch or marker missing
+		}
+
+		if (lastVersion === currentVersion) {
+			return;
+		}
+
+		this.logService.info(`[AmypoUpdate] App version changed (${lastVersion ?? 'none'} -> ${currentVersion}), clearing caches`);
+
+		try {
+			const defaultSession = session.defaultSession;
+			await defaultSession.clearCache();
+			await defaultSession.clearCodeCaches({});
+			await defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] });
+		} catch (error) {
+			this.logService.error('[AmypoUpdate] Failed to clear session caches', error);
+		}
+
+		const codeCachePath = this.environmentMainService.codeCachePath;
+		if (codeCachePath) {
+			try {
+				for (const entry of await fs.promises.readdir(codeCachePath)) {
+					if (entry === 'chrome') {
+						continue; // owned by Chromium, already handled by clearCodeCaches()
+					}
+					await fs.promises.rm(join(codeCachePath, entry), { recursive: true, force: true });
+				}
+			} catch (error) {
+				this.logService.warn('[AmypoUpdate] Failed to clear code cache folder', error);
+			}
+		}
+
+		try {
+			await fs.promises.writeFile(markerPath, currentVersion);
+		} catch (error) {
+			this.logService.error('[AmypoUpdate] Failed to write version marker', error);
+		}
+	}
+
 	async startup(): Promise<void> {
 
 		// ══════════════════════════════════════
@@ -724,6 +779,9 @@ export class CodeApplication extends Disposable {
 			return;
 		}
 		// ══════════════════════════════════════
+
+		// ✅ Amypo: after an app update, drop caches that still hold the previous version
+		await this.clearAmypoCachesOnVersionChange();
 
 		this.logService.debug('Starting VS Code');
 		this.logService.debug(`from: ${this.environmentMainService.appRoot}`);

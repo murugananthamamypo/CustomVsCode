@@ -924,9 +924,9 @@ export class UninstallAction extends ExtensionAction {
 			return;
 		}
 
-		if (this.extension.isBuiltin || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+		if (this.extension.isBuiltin || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 			this.enabled = false;
-			this.hidden = this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser';
+			this.hidden = this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest';
 			this.label = UninstallAction.UninstallLabel;
 			this.class = UninstallAction.UninstallClass;
 			return;
@@ -1161,7 +1161,7 @@ export class MigrateDeprecatedExtensionAction extends ExtensionAction {
 		if (!this.extension?.local) {
 			return;
 		}
-		if (this.extension && (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser')) {
+		if (this.extension && (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest')) {
 			this.enabled = false;
 			this.hidden = true;
 			return;
@@ -1598,7 +1598,7 @@ export class InstallAnotherVersionAction extends ExtensionAction {
 		this.enabled = !!this.extension && !this.extension.isBuiltin && !!this.extension.identifier.uuid && !this.extension.deprecationInfo
 			&& this.allowedExtensionsService.isAllowed({ id: this.extension.identifier.id, publisherDisplayName: this.extension.publisherDisplayName }) === true;
 
-		if (this.extension && (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser')) {
+		if (this.extension && (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest')) {
 			this.enabled = false;
 			this.hidden = true;
 			return;
@@ -1670,7 +1670,7 @@ export class EnableForWorkspaceAction extends ExtensionAction {
 	update(): void {
 		this.enabled = false;
 		if (this.extension && this.extension.local && !this.extension.isWorkspaceScoped) {
-			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 				this.enabled = false;
 				this.hidden = true;
 				return;
@@ -1707,7 +1707,7 @@ export class EnableGloballyAction extends ExtensionAction {
 	update(): void {
 		this.enabled = false;
 		if (this.extension && this.extension.local && !this.extension.isWorkspaceScoped) {
-			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 				this.enabled = false;
 				this.hidden = true;
 				return;
@@ -1746,7 +1746,7 @@ export class DisableForWorkspaceAction extends ExtensionAction {
 	update(): void {
 		this.enabled = false;
 		if (this.extension && this.extension.local && !this.extension.isWorkspaceScoped && this.extensionService.extensions.some(e => areSameExtensions({ id: e.identifier.value, uuid: e.uuid }, this.extension!.identifier) && this.workspaceContextService.getWorkbenchState() !== WorkbenchState.EMPTY)) {
-			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 				this.enabled = false;
 				this.hidden = true;
 				return;
@@ -1784,7 +1784,7 @@ export class DisableGloballyAction extends ExtensionAction {
 	update(): void {
 		this.enabled = false;
 		if (this.extension && this.extension.local && !this.extension.isWorkspaceScoped && this.extensionService.extensions.some(e => areSameExtensions({ id: e.identifier.value, uuid: e.uuid }, this.extension!.identifier))) {
-			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+			if (this.extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || this.extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 				this.enabled = false;
 				this.hidden = true;
 				return;

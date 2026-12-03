@@ -468,7 +468,7 @@ export class ExtensionsListView extends AbstractExtensionsListView<IExtension> {
 
 		value = value.replace(/@installed/g, '').replace(/@sort:(\w+)(-\w*)?/g, '').trim().toLowerCase();
 
-		const matchingText = (e: IExtension) => (!e.isBuiltin || e.identifier.id.toLowerCase() === 'amypo.amypo-question' || e.identifier.id.toLowerCase() === 'amypo.amypo-browser') && (e.name.toLowerCase().indexOf(value) > -1 || e.displayName.toLowerCase().indexOf(value) > -1 || e.description.toLowerCase().indexOf(value) > -1)
+		const matchingText = (e: IExtension) => (!e.isBuiltin || e.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || e.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') && (e.name.toLowerCase().indexOf(value) > -1 || e.displayName.toLowerCase().indexOf(value) > -1 || e.description.toLowerCase().indexOf(value) > -1)
 			&& this.filterExtensionByCategory(e, includedCategories, excludedCategories);
 		let result;
 
@@ -932,7 +932,7 @@ export class ExtensionsListView extends AbstractExtensionsListView<IExtension> {
 			if (galleryExtensions.length) {
 				try {
 					console.log('[Amypo Debug] Requesting gallery IDs (chunked):', galleryExtensions.join(', '));
-					
+
 					// ✅ Split into chunks of 2 to avoid gallery batch limit or silent drops
 					const CHUNK_SIZE = 2;
 					const allExtensions: IExtension[] = [];
@@ -940,7 +940,7 @@ export class ExtensionsListView extends AbstractExtensionsListView<IExtension> {
 					for (let i = 0; i < galleryExtensions.length; i += CHUNK_SIZE) {
 						const chunk = galleryExtensions.slice(i, i + CHUNK_SIZE);
 						console.log(`[Amypo Debug] Querying chunk ${Math.floor(i / CHUNK_SIZE) + 1}:`, chunk.join(', '));
-						
+
 						try {
 							const chunkResult = await this.extensionsWorkbenchService.getExtensions(
 								chunk.map(id => ({ id })),
@@ -955,7 +955,7 @@ export class ExtensionsListView extends AbstractExtensionsListView<IExtension> {
 					}
 
 					console.log('[Amypo Debug] Total gallery extensions returned across all chunks:', allExtensions.length);
-					
+
 					// ✅ Process all returned extensions — FILTER OUT INSTALLED
 					for (const requestedId of galleryExtensions) {
 						const found = allExtensions.find(e => areSameExtensions(e.identifier, { id: requestedId }));
@@ -1365,8 +1365,8 @@ export class DefaultRecommendedExtensionsView extends ExtensionsListView {
 			if (this.isRefreshing) { return; }
 
 			// Check if test started
-			const extensionId = 'AMYPO.amypo-question';
-			const extensionIdLower = 'amypo.amypo-question';
+			const extensionId = 'AMYPO.amypo-question-latest';
+			const extensionIdLower = 'amypo.amypo-question-latest';
 			const rawExtState =
 				this.storageService.get(extensionId, StorageScope.PROFILE) ||
 				this.storageService.get(extensionIdLower, StorageScope.PROFILE) ||
@@ -1415,8 +1415,8 @@ export class DefaultRecommendedExtensionsView extends ExtensionsListView {
 		this.isRefreshing = true;
 
 		try {
-			const extensionId = 'AMYPO.amypo-question';
-			const extensionIdLower = 'amypo.amypo-question';
+			const extensionId = 'AMYPO.amypo-question-latest';
+			const extensionIdLower = 'amypo.amypo-question-latest';
 
 			const rawExtState = this.storageService.get(extensionId, StorageScope.PROFILE) ||
 				this.storageService.get(extensionIdLower, StorageScope.PROFILE) ||
@@ -1457,14 +1457,14 @@ export class DefaultRecommendedExtensionsView extends ExtensionsListView {
 			// ✅ Get installable objects from the gallery
 			const amypoModel = await this.getInstallableRecommendations(amypoRecommendedExtensions, { source: 'recommendations-amypo' }, CancellationToken.None);
 			const pagedModel = new PagedModel(amypoModel);
-			
+
 			// ✅ Sync internal state so badge count and list are correct
 			const oldQueryResult = (this as any).queryResult;
 			if (oldQueryResult?.disposables) {
 				oldQueryResult.disposables.dispose();
 			}
 			(this as any).queryResult = { model: pagedModel, disposables: new DisposableStore() };
-			
+
 			this.setModel(pagedModel);
 			return pagedModel;
 
@@ -1639,8 +1639,8 @@ export class DeprecatedExtensionsView extends ExtensionsListView {
 export class SearchMarketplaceExtensionsView extends ExtensionsListView {
 
 	override async show(query: string): Promise<IPagedModel<IExtension>> {
-		const extensionId = 'AMYPO.amypo-question';
-		const extensionIdLower = 'amypo.amypo-question';
+		const extensionId = 'AMYPO.amypo-question-latest';
+		const extensionIdLower = 'amypo.amypo-question-latest';
 
 		const rawExtState = this.storageService.get(extensionId, StorageScope.PROFILE) ||
 			this.storageService.get(extensionIdLower, StorageScope.PROFILE) ||
@@ -1695,8 +1695,8 @@ export class SearchMarketplaceExtensionsView extends ExtensionsListView {
 
 			const installedExtensions = allLocalExtensions.filter(e =>
 				!e.isBuiltin ||
-				e.identifier.id.toLowerCase() === 'amypo.amypo-question' ||
-				e.identifier.id.toLowerCase() === 'amypo.amypo-browser'
+				e.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' ||
+				e.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest'
 			);
 
 			// ✅ Combine recommended + filtered locals (no duplicates)
@@ -1722,13 +1722,13 @@ export class SearchMarketplaceExtensionsView extends ExtensionsListView {
 				: allAvailable;
 
 			const pagedModel = new PagedModel(filtered);
-			
+
 			// ✅ FIX: Dispose old disposables before creating new ones to prevent memory leaks
 			const oldQueryResult = (this as any).queryResult;
 			if (oldQueryResult?.disposables) {
 				oldQueryResult.disposables.dispose();
 			}
-			
+
 			(this as any).queryResult = { model: pagedModel, disposables: new DisposableStore() };
 			this.setModel(pagedModel);
 			return pagedModel;
@@ -1759,9 +1759,9 @@ export class RecommendedExtensionsView extends ExtensionsListView {
 	}
 
 	override async show(query: string): Promise<IPagedModel<IExtension>> {
-		const extensionId = 'AMYPO.amypo-question';
+		const extensionId = 'AMYPO.amypo-question-latest';
 		const rawExtState = this.storageService.get(extensionId, StorageScope.PROFILE) ||
-			this.storageService.get('amypo.amypo-question', StorageScope.PROFILE) ||
+			this.storageService.get('AMYPO.amypo-question-latest', StorageScope.PROFILE) ||
 			this.storageService.get('extension.globalState.' + extensionId, StorageScope.PROFILE);
 
 		let testStarted = false;
@@ -1791,9 +1791,9 @@ export class WorkspaceRecommendedExtensionsView extends ExtensionsListView imple
 	}
 
 	override async show(query: string): Promise<IPagedModel<IExtension>> {
-		const extensionId = 'AMYPO.amypo-question';
+		const extensionId = 'AMYPO.amypo-question-latest';
 		const rawExtState = this.storageService.get(extensionId, StorageScope.PROFILE) ||
-			this.storageService.get('amypo.amypo-question', StorageScope.PROFILE) ||
+			this.storageService.get('AMYPO.amypo-question-latest', StorageScope.PROFILE) ||
 			this.storageService.get('extension.globalState.' + extensionId, StorageScope.PROFILE);
 
 		let testStarted = false;

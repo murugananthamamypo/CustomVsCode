@@ -61,6 +61,7 @@
 	"reportIssueUrl": "https://github.com/amypo-coder/amypo-coder/issues/new",
 	"nodejsRepository": "https://nodejs.org",
 	"urlProtocol": "amypocoder",
+	"trustedExtensionProtocolHandlers": ["AMYPO.amypo-question-latest", "AMYPO.amypo-browser-latest"],
 	"webviewContentExternalBaseUrlTemplate": "",
 	"builtInExtensions": [
 		{
@@ -120,7 +121,7 @@
 		}
 	},
 	"extensionEnabledApiProposals": {
-		"AMYPO.amypo-browser": [
+		"AMYPO.amypo-browser-latest": [
 			"terminalDataWriteEvent"
 		]
 	}

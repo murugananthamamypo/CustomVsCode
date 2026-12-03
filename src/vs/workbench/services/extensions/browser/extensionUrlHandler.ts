@@ -38,6 +38,12 @@ function isExtensionId(value: string): boolean {
 	return /^[a-z0-9][a-z0-9\-]*\.[a-z0-9][a-z0-9\-]*$/i.test(value);
 }
 
+/** Old Amypo extension IDs used in amypocoder:// launch links → the renamed extensions. */
+const AMYPO_URL_AUTHORITY_REDIRECTS = new Map<string, string>([
+	['amypo.amypo-question', 'AMYPO.amypo-question-latest'],
+	['amypo.amypo-browser', 'AMYPO.amypo-browser-latest'],
+]);
+
 class UserTrustedExtensionIdStorage {
 
 	get extensions(): string[] {
@@ -153,6 +159,12 @@ class ExtensionUrlHandler implements IExtensionUrlHandler, IURLHandler {
 	async handleURL(uri: URI, options?: IOpenURLOptions): Promise<boolean> {
 		if (!isExtensionId(uri.authority)) {
 			return false;
+		}
+
+		// Amypo: launch links still use the old extension IDs — send them to the renamed extensions.
+		const amypoTarget = AMYPO_URL_AUTHORITY_REDIRECTS.get(uri.authority.toLowerCase());
+		if (amypoTarget) {
+			uri = uri.with({ authority: amypoTarget });
 		}
 
 		const overrideHandler = ExtensionUrlHandlerOverrideRegistry.getHandler(uri);

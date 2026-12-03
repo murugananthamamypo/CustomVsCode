@@ -2722,7 +2722,7 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 
 		const isDisablement = enablementState === EnablementState.DisabledGlobally || enablementState === EnablementState.DisabledWorkspace;
 		if (isDisablement) {
-			extensions = extensions.filter(e => e.identifier.id.toLowerCase() !== 'amypo.amypo-question' && e.identifier.id.toLowerCase() !== 'amypo.amypo-browser');
+			extensions = extensions.filter(e => e.identifier.id.toLowerCase() !== 'amypo.amypo-question-latest' && e.identifier.id.toLowerCase() !== 'amypo.amypo-browser-latest');
 		}
 
 		if (extensions.length === 0) {
@@ -2738,7 +2738,7 @@ export class ExtensionsWorkbenchService extends Disposable implements IExtension
 			throw new Error('Missing local');
 		}
 
-		if (extension.identifier.id.toLowerCase() === 'amypo.amypo-question' || extension.identifier.id.toLowerCase() === 'amypo.amypo-browser') {
+		if (extension.identifier.id.toLowerCase() === 'amypo.amypo-question-latest' || extension.identifier.id.toLowerCase() === 'amypo.amypo-browser-latest') {
 			throw new Error('This extension is mandatory and cannot be uninstalled.');
 		}
 

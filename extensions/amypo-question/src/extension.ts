@@ -14,6 +14,7 @@ import axios from 'axios';
 import { EduViewProvider } from './webview/EduModal';
 import { submitData, jsonsubmitData, fetchData } from './services/axios/submissions';
 import { verifySpringBoot, verifyReact, verifyReactSpring, verifySelenium } from './services/verificationService';
+import { WindowsMonitor, createMonitorScript } from './services/windowsMonitor';
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -60,6 +61,27 @@ let GITHUB_TOKEN = '';
 let GIT_URL = '';
 
 // Auto-Update
+
+/** Adds a timestamp query parameter so CDNs / proxies / HTTP caches can't return an old copy. */
+function withCacheBuster(url: string): string {
+	return `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+}
+
+const NO_CACHE_HEADERS = { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' };
+const UPDATE_ATTEMPT_KEY = 'amypo.question.lastUpdateAttempt';
+const UPDATE_RETRY_WINDOW_MS = 10 * 60 * 1000;
+
+/** Removes previously downloaded VSIX files of this extension from the temp update folder. */
+async function removeStaleVsixFiles(tempDir: string, prefix: string): Promise<void> {
+	try {
+		for (const entry of await fs.promises.readdir(tempDir)) {
+			if (entry.startsWith(prefix) && entry.endsWith('.vsix')) {
+				await fs.promises.unlink(path.join(tempDir, entry)).catch(() => { });
+			}
+		}
+	} catch { }
+}
+
 async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promise<boolean> {
 	// Skip auto-update if running in development mode to prevent overwriting local code
 	if (vscode.env.appRoot.toLowerCase().includes('customvscode') || vscode.env.machineId === 'some-dev-id') {
@@ -75,21 +97,22 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 		// ── Fetch version.json from private server
 		const versionUrl = getVersionUrl(server_type);
 		const versionResp = await axios.get(
-			versionUrl,
+			withCacheBuster(versionUrl),
 			{
 				timeout: 5000,
+				headers: NO_CACHE_HEADERS,
 				validateStatus: (status) => status === 200
 			}
 		);
 		statusBarItem.dispose();
 
 		// ✅ Server returns an object with "extensions" array
-		const extensionData = versionResp.data.extensions?.find((e: any) => e.id === 'AMYPO.amypo-question');
+		const extensionData = versionResp.data.extensions?.find((e: any) => e.id === 'AMYPO.amypo-question-latest');
 		const latestVersion = extensionData?.version;
 		const downloadUrl = extensionData?.downloadUrl;
 
 		if (!latestVersion || !downloadUrl) {
-			console.log('[Amypo Update] Extension "AMYPO.amypo-question" not found in version.json — skipping.');
+			console.log('[Amypo Update] Extension "AMYPO.amypo-question-latest" not found in version.json — skipping.');
 			return false;
 		}
 
@@ -107,6 +130,14 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 
 		console.log(`[Amypo Update] New version found: ${latestVersion}`);
 
+		// ── Guard against an install/reload loop when the served VSIX is still the old one
+		const lastAttempt = context.globalState.get<{ version: string; time: number }>(UPDATE_ATTEMPT_KEY);
+		if (lastAttempt && lastAttempt.version === latestVersion &&Date.now() - lastAttempt.time < UPDATE_RETRY_WINDOW_MS) {
+			console.warn(`[Amypo Update] Already tried installing v${latestVersion} but v${currentVersion} is still running — skipping to avoid a reload loop.`);
+			return false;
+		}
+		await context.globalState.update(UPDATE_ATTEMPT_KEY, { version: latestVersion, time: Date.now() });
+
 		// ── Download VSIX from private server
 		await vscode.window.withProgress({
 			location: vscode.ProgressLocation.Notification,
@@ -116,15 +147,18 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 
 			progress.report({ message: 'Downloading...' });
 
-			const vsixResp = await axios.get(downloadUrl, {
+			const vsixResp = await axios.get(withCacheBuster(downloadUrl), {
 				responseType: 'arraybuffer',
-				timeout: 60000
+				timeout: 60000,
+				headers: NO_CACHE_HEADERS,
+				validateStatus: (status) => status === 200
 			});
 
 			progress.report({ message: 'Saving...' });
 
 			const tempDir = path.join(os.tmpdir(), 'amypo-updates');
 			await fs.promises.mkdir(tempDir, { recursive: true });
+			await removeStaleVsixFiles(tempDir, 'amypo-question-');
 
 			const vsixPath = path.join(
 				tempDir,
@@ -404,9 +438,68 @@ async function ensureGitInPath(): Promise<void> {
 	console.error('[Amypo] Git could not be located in standard paths.');
 }
 
+// ── Diagnostic log file ──
+// Copies "[Amypo…" console lines to %LOCALAPPDATA%\amypo\logs\amypo-question.log so problems on
+// lab machines can be diagnosed without DevTools. Tokens and secrets are redacted.
+const LOG_MAX_BYTES = 2 * 1024 * 1024;
+let logWriteChain: Promise<void> = Promise.resolve();
+
+function redactSecrets(text: string): string {
+	return text
+		.replace(/(token["']?\s*[:=]\s*["']?)[^\s&"',}]+/gi, '$1***')
+		.replace(/Bearer\s+[^\s"',}]+/gi, 'Bearer ***')
+		.replace(/\b\d+\|[A-Za-z0-9]{20,}\b/g, '***')
+		.replace(/\b(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]+/g, '***')
+		.replace(/\b[a-f0-9]{40,}\b/gi, '***')
+		.replace(/\/\/[^/\s@]+@github\.com/gi, '//***@github.com');
+}
+
+function installFileLogger(): void {
+	const logDir = path.join(process.env.LOCALAPPDATA || os.homedir(), 'amypo', 'logs');
+	const logFile = path.join(logDir, 'amypo-question.log');
+
+	const write = (level: string, args: unknown[]) => {
+		const first = typeof args[0] === 'string' ? args[0] : '';
+		if (!first.includes('[Amypo')) {
+			return;
+		}
+		const text = args.map(a => {
+			if (typeof a === 'string') { return a; }
+			if (a instanceof Error) { return `${a.message}\n${a.stack ?? ''}`; }
+			try { return JSON.stringify(a)?.substring(0, 2000) ?? String(a); } catch { return String(a); }
+		}).join(' ');
+		const line = `${new Date().toISOString()} [${level}] ${redactSecrets(text)}\n`;
+		logWriteChain = logWriteChain.then(async () => {
+			try {
+				await fs.promises.mkdir(logDir, { recursive: true });
+				const stat = await fs.promises.stat(logFile).catch(() => undefined);
+				if (stat && stat.size > LOG_MAX_BYTES) {
+					await fs.promises.rename(logFile, logFile + '.old').catch(() => undefined);
+				}
+				await fs.promises.appendFile(logFile, line, 'utf8');
+			} catch { /* logging must never break the extension */ }
+		});
+	};
+
+	for (const level of ['log', 'warn', 'error'] as const) {
+		const original = console[level].bind(console);
+		console[level] = (...args: unknown[]) => {
+			original(...args);
+			write(level, args);
+		};
+	}
+}
+
 //  Activate
 export async function activate(context: vscode.ExtensionContext) {
-	console.log('[Amypo Question] Activating…');
+	installFileLogger();
+	console.log('[Amypo Question] Activating…', {
+		version: context.extension.packageJSON?.version,
+		workspaceFolder: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '(none)',
+		testStarted: context.globalState.get<boolean>('amypo.testStarted') === true,
+		hasCachedQuestion: !!context.globalState.get('amypo.cachedQuestion'),
+		hasCourseInfo: !!context.globalState.get('amypo.courseInfo'),
+	});
 
 	// Immediately restore server_type from globalState if previously saved
 	const savedServerType = context.globalState.get<string>('amypo.serverType');
@@ -437,26 +530,54 @@ export async function activate(context: vscode.ExtensionContext) {
 	}
 
 	// 🔒 Security & AI Restriction: Disable intrusive notifications, Copilot prompts, and dependency checkups during tests
+	/**
+	 * Settings writes can stall while the workspace is switching or while other extensions
+	 * (e.g. the Java extensions on a Spring Boot project) write the same workspace file.
+	 * Never let that block activation or the question panel.
+	 */
+	const SETTINGS_TIMEOUT_MS = 8000;
 	const enforceAssessmentSecuritySettings = async (targetProjectPath?: string | null): Promise<void> => {
+		let timer: NodeJS.Timeout | undefined;
+		const timeout = new Promise<void>(resolve => {
+			timer = setTimeout(() => {
+				console.warn('[Amypo Security] Applying assessment settings timed out — continuing.');
+				resolve();
+			}, SETTINGS_TIMEOUT_MS);
+		});
 		try {
-			const javaDepConfig = vscode.workspace.getConfiguration('java.dependency');
-			await javaDepConfig.update('enableDependencyCheckup', false, vscode.ConfigurationTarget.Global);
-			await javaDepConfig.update('enableDependencyCheckup', false, vscode.ConfigurationTarget.Workspace);
+			await Promise.race([applyAssessmentSecuritySettings(targetProjectPath), timeout]);
+		} finally {
+			clearTimeout(timer);
+		}
+	};
 
-			const extConfig = vscode.workspace.getConfiguration('extensions');
-			await extConfig.update('ignoreRecommendations', true, vscode.ConfigurationTarget.Global);
-			await extConfig.update('ignoreRecommendations', true, vscode.ConfigurationTarget.Workspace);
+	const applyAssessmentSecuritySettings = async (targetProjectPath?: string | null): Promise<void> => {
+		// Project-level settings file first: it is plain file IO and cannot stall
+		writeProjectSecuritySettings(targetProjectPath);
 
-			const tipsConfig = vscode.workspace.getConfiguration('workbench.tips');
-			await tipsConfig.update('enabled', false, vscode.ConfigurationTarget.Global);
-
+		// Each write on its own, so one failure (e.g. an unregistered java.* setting when the
+		// Java extensions are not installed) does not skip the remaining settings
+		const updates: [string, string, unknown, vscode.ConfigurationTarget][] = [
+			['java.dependency', 'enableDependencyCheckup', false, vscode.ConfigurationTarget.Global],
+			['java.dependency', 'enableDependencyCheckup', false, vscode.ConfigurationTarget.Workspace],
+			['extensions', 'ignoreRecommendations', true, vscode.ConfigurationTarget.Global],
+			['extensions', 'ignoreRecommendations', true, vscode.ConfigurationTarget.Workspace],
+			['workbench.tips', 'enabled', false, vscode.ConfigurationTarget.Global],
 			// Explicitly block AI extension tools & Copilot modernization prompts
-			const chatConfig = vscode.workspace.getConfiguration('chat');
-			await chatConfig.update('extensionTools.enabled', false, vscode.ConfigurationTarget.Global);
+			['chat', 'extensionTools.enabled', false, vscode.ConfigurationTarget.Global],
+			['github.copilot', 'enable', { '*': false }, vscode.ConfigurationTarget.Global],
+		];
+		for (const [section, key, value, target] of updates) {
+			try {
+				await vscode.workspace.getConfiguration(section).update(key, value, target);
+			} catch (confErr) {
+				console.warn(`[Amypo Security] Could not set ${section}.${key}:`, (confErr as Error)?.message);
+			}
+		}
+	};
 
-			const copilotConfig = vscode.workspace.getConfiguration('github.copilot');
-			await copilotConfig.update('enable', { '*': false }, vscode.ConfigurationTarget.Global);
-
+	const writeProjectSecuritySettings = (targetProjectPath?: string | null): void => {
+		try {
 			if (targetProjectPath && fs.existsSync(targetProjectPath)) {
 				const vscodeDir = path.join(targetProjectPath, '.vscode');
 				if (!fs.existsSync(vscodeDir)) {
@@ -477,10 +598,33 @@ export async function activate(context: vscode.ExtensionContext) {
 				fs.writeFileSync(settingsFile, JSON.stringify(currentSettings, null, 4), 'utf8');
 				console.log('[Amypo Security] Assessment security settings written to:', settingsFile);
 			}
-		} catch (confErr) {
-			console.warn('[Amypo Security] Failed to enforce assessment security settings:', confErr);
+		} catch (fileErr) {
+			console.warn('[Amypo Security] Failed to write project security settings:', fileErr);
 		}
 	};
+
+	// ── Deep link intake — registered before anything slow ──
+	// The portal link is saved immediately. If this window reloads before the link is
+	// processed (e.g. the self-update below installs a new version on first launch), the
+	// next activation replays it instead of showing "Data Not Received".
+	const PENDING_LINK_KEY = 'amypo.pendingDeepLink';
+	const PENDING_LINK_MAX_AGE_MS = 5 * 60 * 1000;
+	let deepLinkProcessor: ((uri: vscode.Uri) => Promise<void>) | undefined;
+	const queuedLinks: vscode.Uri[] = [];
+
+	context.subscriptions.push(
+		vscode.window.registerUriHandler({
+			async handleUri(uri: vscode.Uri) {
+				await context.globalState.update(PENDING_LINK_KEY, { uri: uri.toString(), time: Date.now() });
+				if (deepLinkProcessor) {
+					await deepLinkProcessor(uri);
+				} else {
+					console.log('[Amypo] Deep link received during activation — queued.');
+					queuedLinks.push(uri);
+				}
+			}
+		})
+	);
 
 	await enforceAssessmentSecuritySettings();
 
@@ -499,9 +643,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	let freshLaunchTimer: NodeJS.Timeout | undefined;
 
-	context.subscriptions.push(
-		vscode.window.registerUriHandler({
-			async handleUri(uri: vscode.Uri) {
+	const processDeepLink = async (uri: vscode.Uri): Promise<void> => {
+				// Being processed now, so it must not be replayed by a later activation
+				await context.globalState.update(PENDING_LINK_KEY, undefined);
+
 				if (freshLaunchTimer) {
 					clearTimeout(freshLaunchTimer);
 					freshLaunchTimer = undefined;
@@ -532,6 +677,22 @@ export async function activate(context: vscode.ExtensionContext) {
 				console.log('  server_type   :', rawServerType, '->', normalizedServer);
 				console.log('========================================');
 
+				// The same deep link can be delivered again to the extension host that starts after
+				// the project folder is opened. Handling it twice would re-run the test start
+				// (and re-clone the open project) while the session restore is showing the question.
+				const DUPLICATE_LINK_WINDOW_MS = 5 * 60 * 1000;
+				const uriKey = uri.toString();
+				const lastLink = context.globalState.get<{ uri: string; time: number }>('amypo.lastDeepLink');
+				const openFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+				const amypoRoot = path.join(process.env.LOCALAPPDATA || os.homedir(), 'amypo', 'workspace');
+				const projectIsOpen = openFolder.replace(/\\/g, '/').toLowerCase().startsWith(amypoRoot.replace(/\\/g, '/').toLowerCase());
+				if (lastLink && lastLink.uri === uriKey && Date.now() - lastLink.time < DUPLICATE_LINK_WINDOW_MS
+					&& projectIsOpen && context.globalState.get<boolean>('amypo.testStarted') === true) {
+					console.log('[Amypo] Duplicate deep link after workspace switch — ignored, session restore handles it.');
+					return;
+				}
+				await context.globalState.update('amypo.lastDeepLink', { uri: uriKey, time: Date.now() });
+
 				if (!allocation_id || !token || !normalizedServer) {
 					console.error('[Amypo] ERROR: Missing or invalid required params! allocation_id, token, and valid server_type (development or production) are required.');
 					vscode.window.showErrorMessage('Amypo: Invalid deep link — allocation_id, token, and a valid server_type (development or production) are required.');
@@ -558,9 +719,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				} catch { }
 
 				getTestDetails(allocation_id, test_type, token, module_id);
-			}
-		})
-	);
+	};
 
 	const STATIC_ALLOCATION_ID = 7614;
 	const STATIC_TEST_TYPE = 0;
@@ -603,6 +762,39 @@ export async function activate(context: vscode.ExtensionContext) {
 		);
 
 		console.log('[Amypo] Workspace folder updated:', projectPath);
+	};
+
+	// The project is cloned with --depth 1 for speed. Once the folder is open, fetch the
+	// remaining history in the background so Git Graph shows older commits.
+	// Runs in the extension host that owns the opened folder (the restore path), since
+	// updateWorkspaceFolders restarts the host and would kill a process started before it.
+	let unshallowInProgress = false;
+	const unshallowRepoInBackground = (projectPath: string | null): void => {
+		if (!projectPath || unshallowInProgress || !fs.existsSync(path.join(projectPath, '.git'))) {
+			return;
+		}
+		unshallowInProgress = true;
+		void (async () => {
+			try {
+				const { stdout } = await execAsync('git rev-parse --is-shallow-repository', { cwd: projectPath });
+				if (stdout.trim() !== 'true') {
+					return;
+				}
+				// origin may be stored without the token (private repo), so fetch from the authenticated URL
+				const { stdout: originUrl } = await execAsync('git remote get-url origin', { cwd: projectPath });
+				const fetchUrl = injectToken(originUrl.trim(), GITHUB_TOKEN);
+				console.log('[Amypo] Shallow clone detected — fetching full history in background…');
+				await execAsync(
+					`git fetch --unshallow --no-tags "${fetchUrl}" "+refs/heads/*:refs/remotes/origin/*"`,
+					{ cwd: projectPath, timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }
+				);
+				console.log('[Amypo] Full Git history fetched.');
+			} catch (err: any) {
+				console.warn('[Amypo] Background unshallow failed:', (err?.stderr ?? err?.message ?? '').toString().replace(GITHUB_TOKEN, '***'));
+			} finally {
+				unshallowInProgress = false;
+			}
+		})();
 	};
 
 	// Inject a token into a GitHub HTTPS URL
@@ -778,12 +970,18 @@ export async function activate(context: vscode.ExtensionContext) {
 	};
 
 
+	// Show / update / hide the "Initialising project…" popup loader in the question panel
+	const setInitLoader = (show: boolean, message?: string): void => {
+		eduViewProvider.postMessage({ state: 'initProgress', show, message });
+	};
+
 	// Clone & Open Repository
 	const cloneAndOpenRepo = async (
 		repoUrl: string | null | undefined,
 		testId: any,
 		langId?: number
 	): Promise<void> => {
+		setInitLoader(true, 'Checking your repository…');
 		// ✅ Combined Security Solution
 		// 1. Hidden directory in AppData so students can't easily find it
 		const parentPath = path.join(process.env.LOCALAPPDATA || os.homedir(), 'amypo', 'workspace');
@@ -862,6 +1060,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 
 		vscode.window.setStatusBarMessage('$(sync~spin) Amypo: Initialising project…', 30000);
+		setInitLoader(true, 'Downloading project files…');
 
 		try {
 			const MAX_CLONE_RETRIES = 3;
@@ -915,6 +1114,7 @@ export async function activate(context: vscode.ExtensionContext) {
 			}
 
 			if (isTemplate && repoUrl) {
+				setInitLoader(true, 'Setting up your repository…');
 				const parts = repoUrl.replace('https://github.com/', '').split('/');
 				const [owner, repoName] = parts;
 
@@ -949,6 +1149,7 @@ export async function activate(context: vscode.ExtensionContext) {
 			}
 
 			vscode.window.showInformationMessage('Amypo: Project initialised successfully!');
+			setInitLoader(true, 'Opening project…');
 
 			// Save ALL state before updateWorkspaceFolders (which restarts the extension host)
 			await context.globalState.update('amypo.testStarted', true);
@@ -980,6 +1181,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		} catch (err: any) {
 			console.error('[Amypo] Initialisation error:', err.stderr ?? err.message);
 			const errMsg = err.stderr ?? err.message ?? 'unknown error';
+			setInitLoader(false);
 			const choice = await vscode.window.showErrorMessage(
 				`Amypo: Setup failed — ${errMsg}`,
 				'Retry Setup'
@@ -1057,12 +1259,19 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	// Security: Monitor for File Explorer or other editors accessing the project folder
 	let _monitorInterval: ReturnType<typeof setInterval> | null = null;
-	let _monitorScriptPath: string | null = null;
+	let _windowsMonitor: WindowsMonitor | null = null;
+
+	const stopFolderAccessMonitor = (): void => {
+		if (_monitorInterval) { clearInterval(_monitorInterval); _monitorInterval = null; }
+		_windowsMonitor?.stop();
+		_windowsMonitor = null;
+	};
+	context.subscriptions.push({ dispose: stopFolderAccessMonitor });
 
 
 	const startFolderAccessMonitor = (projectPath: string): void => {
 		if (process.platform !== 'win32' && process.platform !== 'linux' && process.platform !== 'darwin') { return; }
-		if (_monitorInterval) { clearInterval(_monitorInterval); }
+		stopFolderAccessMonitor();
 
 		const parentPath = path.dirname(projectPath); // amypo/workspace
 		const grandparentPath = path.dirname(parentPath); // amypo
@@ -1070,107 +1279,65 @@ export async function activate(context: vscode.ExtensionContext) {
 		const parentPid = process.ppid;
 		const appRootNorm = vscode.env.appRoot.toLowerCase().replace(/[\\/]resources[\\/]app$/i, '');
 
-		if (process.platform === 'win32') {
-			// Write the PS script to a temp file — avoids ALL quoting/newline bugs
-			// that occur when passing multi-line scripts inline via -Command.
-			const psScript = [
-				'param([string]$ProjectPath, [string]$AppRoot, [int]$SelfPid, [int]$ParentPid)',
-				'',
-				'# ✅ ONLY these editor process names are blocked',
-				'$blockedEditors = @(',
-				'  "code", "cursor", "sublime_text", "atom", "brackets", "bluefish", "emacs",',
-				'  "idea64", "webstorm64", "pycharm64", "rider64", "eclipse", "devenv",',
-				'  "winscp", "filezilla", "totalcmd", "spyder",',
-				'  "cody", "codex", "windsurf", "Devin", "tabnine", "codeium", "interpreter", "mentat", "swe-agent", "antigravity", "antigravity ide", "antigravity-ide"',
-				')',
-				'',
-				'# Normalize project path',
-				'$pp = $ProjectPath.ToLower().Replace("/", "\\")',
-				'$pp_alt = $ProjectPath.ToLower().Replace("\\", "/")',
-				'$ar = $AppRoot.ToLower()',
-				'',
-				'# PIDs to ignore (our own AmypoCoder process tree)',
-				'$ignorePids = [System.Collections.Generic.HashSet[int]]::new()',
-				'$ignorePids.Add($SelfPid) | Out-Null',
-				'$ignorePids.Add($ParentPid) | Out-Null',
-				'',
-				'# ✅ Safely close any File Explorer windows viewing the project folder or amypo workspace',
-				'try {',
-				'  $shell = New-Object -ComObject Shell.Application',
-				'  foreach ($win in $shell.Windows()) {',
-				'    try {',
-				'      $loc = $win.LocationURL',
-				'      if ($loc) {',
-				'        $decoded = [Uri]::UnescapeDataString($loc).ToLower()',
-				'        if ($decoded -like "*$pp*" -or $decoded -like "*$pp_alt*" -or $decoded -like "*amypo*workspace*") {',
-				'          $win.Quit()',
-				'        }',
-				'      }',
-				'    } catch {}',
-				'  }',
-				'} catch {}',
-				'',
-				'$violations = [System.Collections.Generic.List[string]]::new()',
-				'',
-				'# Scan all running processes',
-				'foreach ($proc in (Get-Process -ErrorAction SilentlyContinue)) {',
-				'  try {',
-				'    # Skip our own process tree',
-				'    if ($ignorePids.Contains($proc.Id)) { continue }',
-				'',
-				'    $pName = $proc.Name.ToLower() -replace "\\.exe$", ""',
-				'',
-				'    # ✅ Only check blocked editors — skip everything else',
-				'    if ($blockedEditors -notcontains $pName) { continue }',
-				'',
-				'    # ✅ Skip our own AmypoCoder instance explicitly',
-				'    if ($pName -like "*amypocoder*") { continue }',
-				'',
-				'    $cmd = ""',
-				'    try {',
-				'      $wmiProc = Get-WmiObject Win32_Process -Filter "ProcessId=$($proc.Id)" -ErrorAction SilentlyContinue',
-				'      $cmd = $wmiProc.CommandLine.ToLower()',
-				'    } catch {}',
-				'',
-				'    if ($cmd -like "*$ar*") { continue }',
-				'',
-				'    # ✅ This is an unauthorized editor — report it',
-				'    $violations.Add("$($proc.Name)|$($proc.Id)|Unauthorized editor running")',
-				'',
-				'  } catch {}',
-				'}',
-				'',
-				'if ($violations.Count -gt 0) { $violations | ConvertTo-Json -Compress }',
-			].join('\r\n');
-
-			_monitorScriptPath = path.join(os.tmpdir(), `amypo-monitor-${Date.now()}.ps1`);
+		let handlingViolations = false;
+		const handleViolations = async (violations: string[]): Promise<void> => {
+			if (violations.length === 0 || isExiting || handlingViolations) { return; }
+			handlingViolations = true;
 			try {
-				fs.writeFileSync(_monitorScriptPath, psScript, 'utf8');
-				console.log('[Amypo Security] Monitor script written to:', _monitorScriptPath);
-			} catch (err) {
-				console.warn('[Amypo Security] Could not write monitor script:', err);
-				return;
+				const offenderNames = [...new Set(violations.map(v => v.split('|')[0]))].join(', ');
+				const offenders = violations
+					.map(v => { const [name, pid] = v.split('|'); return { name, pid: parseInt(pid) }; })
+					.filter(o => o.pid > 0);
+
+				console.warn(`[Amypo Security] Assessment folder exposed in: ${offenderNames}`);
+
+				// Kill immediately
+				for (const offender of offenders) {
+					if (offender.pid > 0) {
+						if (offender.name.toLowerCase().includes('finder')) {
+							continue;
+						}
+						await killProcess(offender.pid);
+					}
+				}
+
+				// Show warning to student and close AmypoCoder
+				vscode.window.showWarningMessage(
+					`⚠️ "${offenderNames}" is not allowed during assessment. AmypoCoder is closing to protect exam integrity.`,
+					{ modal: false }
+				);
+
+				// Log it silently
+				console.log(`[Amypo Security] Blocked and killed: ${offenderNames}. Exiting AmypoCoder...`);
+
+				// Exit and save progress
+				await doExitAndSave();
+			} catch (err: any) {
+				console.warn('[Amypo Security] Violation handling error:', err?.message?.substring(0, 100));
+			} finally {
+				handlingViolations = false;
 			}
+		};
+
+		if (process.platform === 'win32') {
+			// A single long-running helper does the checks, see WindowsMonitor
+			_windowsMonitor = new WindowsMonitor({
+				script: createMonitorScript(),
+				args: ['-ProjectPath', projectPath, '-AppRoot', appRootNorm, '-SelfPid', String(currentPid), '-ParentPid', String(parentPid)],
+				onViolations: violations => { void handleViolations(violations); }
+			});
+			_windowsMonitor.start();
+			return;
 		}
 
+		let monitorTickRunning = false;
 		const runMonitorTick = async () => {
-			if (isExiting) { return; }
+			if (isExiting || monitorTickRunning) { return; }
+			monitorTickRunning = true;
 			try {
 				let violations: string[] = [];
 
-				if (process.platform === 'win32') {
-					if (!_monitorScriptPath) { return; }
-					const cmd = `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${_monitorScriptPath}" -ProjectPath "${projectPath}" -AppRoot "${appRootNorm}" -SelfPid ${currentPid} -ParentPid ${parentPid}`;
-					const { stdout, stderr } = await execAsync(cmd, { timeout: 12000 });
-
-					if (stderr) { console.warn('[Amypo Security] Monitor stderr:', stderr.substring(0, 200)); }
-					if (stdout && stdout.trim()) {
-						try {
-							const parsed = JSON.parse(stdout.trim());
-							violations = Array.isArray(parsed) ? parsed : [String(parsed)];
-						} catch { }
-					}
-				} else if (process.platform === 'linux') {
+				if (process.platform === 'linux') {
 					// 🐧 Linux Native Scanner
 					const selfPid = process.pid;
 					const parentPid = process.ppid;
@@ -1522,55 +1689,18 @@ export async function activate(context: vscode.ExtensionContext) {
 					}
 				}
 
-				if (violations.length === 0) { return; }
-
-				const offenderNames = [...new Set(violations.map(v => v.split('|')[0]))].join(', ');
-				const offenders = violations
-					.map(v => { const [name, pid] = v.split('|'); return { name, pid: parseInt(pid) }; })
-					.filter(o => o.pid > 0);
-
-				console.warn(`[Amypo Security] Assessment folder exposed in: ${offenderNames}`);
-
-				// Kill immediately
-				for (const offender of offenders) {
-					if (offender.pid > 0) {
-						if (offender.name.toLowerCase().includes('finder')) {
-							continue;
-						}
-						await killProcess(offender.pid);
-					}
-				}
-
-				// Show warning to student and close AmypoCoder
-				vscode.window.showWarningMessage(
-					`⚠️ "${offenderNames}" is not allowed during assessment. AmypoCoder is closing to protect exam integrity.`,
-					{ modal: false }
-				);
-
-				// Log it silently
-				console.log(`[Amypo Security] Blocked and killed: ${offenderNames}. Exiting AmypoCoder...`);
-
-				// Exit and save progress
-				await doExitAndSave();
+				await handleViolations(violations);
 
 			} catch (err: any) {
 				console.warn('[Amypo Security] Monitor tick error:', err?.message?.substring(0, 100));
+			} finally {
+				monitorTickRunning = false;
 			}
 		};
 
 		// Run immediately, then every 10 seconds
 		runMonitorTick();
 		_monitorInterval = setInterval(runMonitorTick, 10000);
-
-		context.subscriptions.push({
-			dispose: () => {
-				if (_monitorInterval) { clearInterval(_monitorInterval); _monitorInterval = null; }
-				if (_monitorScriptPath) {
-					try { fs.unlinkSync(_monitorScriptPath); } catch { /* ignore */ }
-					_monitorScriptPath = null;
-				}
-			}
-		});
 	};
 
 
@@ -1820,7 +1950,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 			console.log('[Amypo EduTech] Course:', course_details?.course_name);
 
-			const extVersion = vscode.extensions.getExtension('AMYPO.amypo-question')?.packageJSON?.version ?? '1.5.9';
+			const extVersion = vscode.extensions.getExtension('AMYPO.amypo-question-latest')?.packageJSON?.version ?? '1.5.9';
 			const courseInfo = {
 				course_name: course_details?.course_name ?? 'N/A',
 				topic_name: topic_details?.topic_name ?? 'N/A',
@@ -1976,7 +2106,13 @@ export async function activate(context: vscode.ExtensionContext) {
 					eduViewProvider.postMessage({ state: 'error', message: 'Failed to retrieve question details.' });
 				}
 
-				await cloneAndOpenRepo(repo_url, moduleId, primaryLanguageId);
+				try {
+					await cloneAndOpenRepo(repo_url, moduleId, primaryLanguageId);
+				} finally {
+					// On success the extension host usually restarts and the panel reloads without the popup.
+					// Hide it here for early returns, failures, or if the host was not restarted.
+					setInitLoader(false);
+				}
 			});
 
 			vscode.commands.executeCommand(`${EduViewProvider.viewType}.focus`);
@@ -2046,34 +2182,10 @@ export async function activate(context: vscode.ExtensionContext) {
 		return false;
 	};
 
-	// 🛡️ Advanced Monitoring: Detect changes made outside of VS Code
-	const startExternalWatcher = (projectPath: string) => {
-		const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(projectPath, '**/*'));
-
-		watcher.onDidChange(async (uri) => {
-			const filePath = uri.fsPath;
-			if (isIgnoredFile(filePath)) {
-				return;
-			}
-			// Silent — normal file activity is not logged
-		});
-
-		watcher.onDidCreate((uri) => {
-			const filePath = uri.fsPath;
-			if (isIgnoredFile(filePath)) {
-				return;
-			}
-			// Silent — normal file creation is not logged
-		});
-
-		context.subscriptions.push(watcher);
-	};
-
 	const startAssessmentLockdown = async (projectPath: string): Promise<void> => {
 		console.log('[Amypo Security] Assessment lockdown started.');
 		await enforceAssessmentSecuritySettings(projectPath);
 		startFolderAccessMonitor(projectPath);
-		startExternalWatcher(projectPath);
 		console.log('[Amypo Security] All lockdown layers active.');
 	};
 
@@ -2091,16 +2203,23 @@ export async function activate(context: vscode.ExtensionContext) {
 		'workbench.extensions.command.installFromVSIX',
 	];
 
+	// Commands owned by other extensions (e.g. '_java.upgradeWithCopilot' from the Java
+	// extensions, which activate first on Java/Python projects) are already registered.
+	// registerCommand then throws "command already exists" — that must never abort activation,
+	// or the session restore below never runs and the panel stays on "Loading Amypo...".
 	BLOCKED_COMMANDS.forEach(cmd => {
-
-		context.subscriptions.push(
-			vscode.commands.registerCommand(cmd, () => {
-				vscode.window.showWarningMessage(
-					'⚠️ This action is not allowed during assessment.',
-					{ modal: false }
-				);
-			})
-		);
+		try {
+			context.subscriptions.push(
+				vscode.commands.registerCommand(cmd, () => {
+					vscode.window.showWarningMessage(
+						'⚠️ This action is not allowed during assessment.',
+						{ modal: false }
+					);
+				})
+			);
+		} catch (err: any) {
+			console.warn(`[Amypo Security] Could not block command ${cmd}: ${err?.message ?? err}`);
+		}
 	});
 
 	const CodeLogAnalysis = async (workingDir: string): Promise<string | null> => {
@@ -2169,8 +2288,27 @@ export async function activate(context: vscode.ExtensionContext) {
 	};
 
 	let isSyncing = false;
+	// Identifies the last commit that was pushed successfully in this session
+	let lastPushedCommit: string | null = null;
+
+	const getCommitKey = async (workingDir: string): Promise<string> => {
+		const { stdout } = await execAsync('git rev-parse main', { cwd: workingDir });
+		return `${workingDir}|${currentRepoUrl}|${stdout.trim()}`;
+	};
+
+	// True only when there is nothing to commit and main is known to be pushed
+	const isAlreadySaved = async (workingDir: string): Promise<boolean> => {
+		if (!lastPushedCommit) { return false; }
+		try {
+			const { stdout } = await execAsync('git status --porcelain', { cwd: workingDir });
+			return stdout.trim() === '' && await getCommitKey(workingDir) === lastPushedCommit;
+		} catch {
+			return false;
+		}
+	};
+
 	// Git Sync (save / pull)
-	const syncGit = async (action: 'save' | 'pull'): Promise<void> => {
+	const syncGit = async (action: 'save' | 'pull', isAutoSave = false): Promise<void> => {
 		if (isSyncing) {
 			return;
 		}
@@ -2208,6 +2346,13 @@ export async function activate(context: vscode.ExtensionContext) {
 			if (!currentRepoUrl) {
 				vscode.window.showErrorMessage('Amypo: Remote repository URL not found.');
 				eduViewProvider.postMessage({ state: 'status', type: 'error', text: 'Remote repository URL not found.' });
+				return;
+			}
+
+			// Nothing changed since the last push: skip git, but keep the server state (timer) in sync
+			if (isAutoSave && await isAlreadySaved(workingDir)) {
+				console.log('[Amypo Git] Auto-save: no changes, skipping push.');
+				await saveAmypoState('manual');
 				return;
 			}
 
@@ -2257,7 +2402,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
 				try {
 					console.log(`[Amypo Git] Pushing to: ${authenticatedUrl.replace(GITHUB_TOKEN, '***')}`);
+					lastPushedCommit = null;
+					const commitKey = await getCommitKey(workingDir).catch(() => null);
 					await execAsync(`git push "${authenticatedUrl}" main`, { cwd: workingDir });
+					lastPushedCommit = commitKey;
 				} catch (error: any) {
 					console.error('[Amypo Git] Error during push:', error);
 					const errMsg = error.stderr ?? error.message ?? 'Git push failed';
@@ -2540,7 +2688,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	const autoSaveInterval = setInterval(() => {
 		if (currentProjectPath && currentRepoUrl) {
 			console.log('[Amypo] Auto-save triggered.');
-			syncGit('save').catch(err => {
+			syncGit('save', true).catch(err => {
 				console.error('[Amypo] Auto-save error:', err);
 			});
 		}
@@ -2592,10 +2740,11 @@ export async function activate(context: vscode.ExtensionContext) {
 			API_URL = getApiUrl(server_type);
 		}
 
-		// 🔒 Security: restart the folder access monitor now that we know the project path
-		if (currentProjectPath) {
-			await startAssessmentLockdown(currentProjectPath);
-		}
+		// 🔒 Security: restart the folder access monitor now that we know the project path.
+		// Not awaited: settings writes can be slow right after the workspace switch (Java
+		// extensions write the same files on Spring Boot projects) and must not delay the
+		// question panel. Lockdown is started below, once the ready callback is registered.
+		const restoredProjectPath = currentProjectPath;
 
 		// ✅ Restore langId and token to storage for extensions panel
 		const cachedQuestion = context.globalState.get<any>('amypo.cachedQuestion');
@@ -2631,32 +2780,37 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 		const aiFeatures = context.globalState.get<any>('amypo.aiFeatures');
 
+		/**
+		 * Shows the question panel in restore mode with `message` (question or error). Always
+		 * replaces the "Loading Amypo..." placeholder, which cannot display messages itself.
+		 */
+		const showRestored = (message: any): void => {
+			const extVersion = vscode.extensions.getExtension('AMYPO.amypo-question-latest')?.packageJSON?.version ?? '';
+			const savedCourseInfo = context.globalState.get<any>('amypo.courseInfo')
+				?? { course_name: 'Amypo coder', module_name: 'Assessment' };
+			eduViewProvider.showWithMessage(
+				{ ...savedCourseInfo, shouldRestore: true, version: extVersion, timer: message?.timer },
+				message
+			);
+		};
+
 		// Wait for webview to signal 'ready' before sending data
 		eduViewProvider.setOnReady(async () => {
 			try {
 				console.log('[Amypo] Webview ready — restoring question…');
 
-				// Always ensure Git credentials are ready after a restart
-				await fetchGitDetails(activeToken);
+				// Git credentials are refreshed in the background; the cached question does not need them
+				const gitDetailsReady = fetchGitDetails(activeToken).then(() => {
+					// Folder is open now — pull the rest of the Git history (clone was --depth 1)
+					unshallowRepoInBackground(currentProjectPath);
+				});
 
 				// Check if we have a cached question from a very recent transition
 				const cachedMsg = context.globalState.get<any>('amypo.cachedQuestion');
 				if (cachedMsg) {
 					console.log('[Amypo] Using cached question data (transition recovery)', cachedMsg);
 
-					// Also restore the course info UI
-					const savedCourseInfo = context.globalState.get<any>('amypo.courseInfo');
-					console.log('[Amypo] Using cached course info (transition recovery)', savedCourseInfo);
-
-					if (savedCourseInfo) {
-						const extVersion = vscode.extensions.getExtension('AMYPO.amypo-question')?.packageJSON?.version ?? '1.5.9';
-						eduViewProvider.updateView({ ...savedCourseInfo, shouldRestore: true, version: extVersion }, () => { });
-						eduViewProvider.setOnReady(() => {
-							eduViewProvider.postMessage(cachedMsg);
-						});
-					} else {
-						eduViewProvider.postMessage(cachedMsg);
-					}
+					showRestored(cachedMsg);
 
 					const savedTestData = context.globalState.get<any>('amypo.testData');
 					const elapsedSeconds = parseInt(savedTestData?.time ?? '0');
@@ -2664,10 +2818,13 @@ export async function activate(context: vscode.ExtensionContext) {
 					return;
 				}
 
+				// A fresh fetch needs the Git credentials
+				await gitDetailsReady;
+
 				// Otherwise, perform fresh fetch (this handles manual vs code reloads)
 				if (!lastTest) {
 					console.warn('[Amypo Restore] No lastTest metadata found — cannot restore session details.');
-					eduViewProvider.postMessage({ state: 'error', message: 'Session metadata missing.' });
+					showRestored({ state: 'error', message: 'Session metadata missing.' });
 					return;
 				}
 
@@ -2679,7 +2836,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				);
 
 				if (!initResp) {
-					eduViewProvider.postMessage({ state: 'error', message: 'Failed to initialise test log.' });
+					showRestored({ state: 'error', message: 'Failed to initialise test log.' });
 					return;
 				}
 
@@ -2696,7 +2853,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				const questionDatas = initResp.question_datas ?? [];
 				activeQuestionDatas = questionDatas;
 				if (questionDatas.length === 0) {
-					eduViewProvider.postMessage({ state: 'error', message: 'No questions allocated.' });
+					showRestored({ state: 'error', message: 'No questions allocated.' });
 					return;
 				}
 
@@ -2738,16 +2895,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					await context.globalState.update('amypo.cachedQuestion', questionMessage);
 				}
 
-				const savedCourseInfo = context.globalState.get<any>('amypo.courseInfo');
-				if (savedCourseInfo) {
-					const extVersion = vscode.extensions.getExtension('AMYPO.amypo-question')?.packageJSON?.version ?? '1.5.9';
-					eduViewProvider.updateView({ ...savedCourseInfo, shouldRestore: true, version: extVersion, timer: currentTimer }, () => { });
-					eduViewProvider.setOnReady(() => {
-						eduViewProvider.postMessage(questionMessage);
-					});
-				} else {
-					eduViewProvider.postMessage(questionMessage);
-				}
+				showRestored(questionMessage);
 
 				// ✅ Refresh extensions panel after data is ready
 				setTimeout(() => {
@@ -2761,9 +2909,15 @@ export async function activate(context: vscode.ExtensionContext) {
 
 			} catch (err) {
 				console.error('[Amypo] Session restore error:', err);
-				eduViewProvider.postMessage({ state: 'error', message: 'Error restoring session.' });
+				showRestored({ state: 'error', message: 'Error restoring session.' });
 			}
 		});
+
+		if (restoredProjectPath) {
+			startAssessmentLockdown(restoredProjectPath).catch(err => {
+				console.error('[Amypo Security] Failed to start lockdown after restore:', err);
+			});
+		}
 
 	} else {
 		// Fresh launch — wait for deep link or show error after timeout
@@ -2776,7 +2930,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					errorMessage: 'Couldn\'t fetch test details. Please close the editor and relaunch the test.'
 				}, () => { });
 			}
-		}, 5000);
+		}, 15000); // first launch after install/update can be slow to deliver the portal link
 
 
 		// Clear session-specific caches on fresh start (e.g. VS Code opened without a folder)
@@ -2793,16 +2947,52 @@ export async function activate(context: vscode.ExtensionContext) {
 		// getTestDetails(STATIC_ALLOCATION_ID, STATIC_TEST_TYPE, STATIC_TOKEN, STATIC_MODULE_ID);
 	}
 
+	// ── Safety net: never leave "Loading Amypo..." up in a window holding an Amypo project ──
+	const PANEL_WATCHDOG_MS = 20000;
+	setTimeout(() => {
+		if (eduViewProvider.hasContent || isExiting || !isInsideAmypoProject) {
+			return;
+		}
+		const cachedMsg = context.globalState.get<any>('amypo.cachedQuestion');
+		console.warn('[Amypo] Question panel still empty after activation — forcing restore.', {
+			shouldRestore,
+			testStarted: testAlreadyStarted,
+			hasCachedQuestion: !!cachedMsg,
+		});
+		const extVersion = context.extension.packageJSON?.version ?? '';
+		const savedCourseInfo = context.globalState.get<any>('amypo.courseInfo')
+			?? { course_name: 'Amypo coder', module_name: 'Assessment' };
+		eduViewProvider.showWithMessage(
+			{ ...savedCourseInfo, shouldRestore: true, version: extVersion, timer: cachedMsg?.timer },
+			cachedMsg ?? { state: 'error', message: 'Could not restore your test. Please close the editor and relaunch the test from the portal.' }
+		);
+	}, PANEL_WATCHDOG_MS);
+
+	// ── Everything is set up — process deep links from now on ──
+	deepLinkProcessor = processDeepLink;
+	const linksToProcess = queuedLinks.splice(0);
+	if (linksToProcess.length === 0 && !shouldRestore) {
+		// A link saved by a window that reloaded before handling it (e.g. extension self-update)
+		const saved = context.globalState.get<{ uri: string; time: number }>(PENDING_LINK_KEY);
+		if (saved && Date.now() - saved.time < PENDING_LINK_MAX_AGE_MS) {
+			console.log('[Amypo] Replaying deep link saved before the window reloaded.');
+			linksToProcess.push(vscode.Uri.parse(saved.uri));
+		}
+	}
+	if (linksToProcess.length === 0) {
+		await context.globalState.update(PENDING_LINK_KEY, undefined);
+	}
+	for (const uri of linksToProcess) {
+		processDeepLink(uri).catch(err => console.error('[Amypo] Deep link handling failed:', err));
+	}
+
 	async function doExitAndSave() {
 		if (isExiting) {
 			return;
 		}
 		isExiting = true;
 
-		if (_monitorInterval) {
-			clearInterval(_monitorInterval);
-			_monitorInterval = null;
-		}
+		stopFolderAccessMonitor();
 
 		await vscode.window.withProgress({
 			location: vscode.ProgressLocation.Notification,
@@ -2943,7 +3133,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		vscode.commands.registerCommand(
 			'amypo.checkVersion', () => {
 				const version = vscode.extensions
-					.getExtension('AMYPO.amypo-question')
+					.getExtension('AMYPO.amypo-question-latest')
 					?.packageJSON?.version;
 				vscode.window.showInformationMessage(
 					`Amypo Version: ${version}`

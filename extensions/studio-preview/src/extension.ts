@@ -20,10 +20,30 @@ let globalSidebarProvider: SidebarProvider | undefined;
 
 // ── Auto-Update Helpers ──
 
+/** Adds a timestamp query parameter so CDNs / proxies / HTTP caches can't return an old copy. */
+function withCacheBuster(url: string): string {
+	return `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+}
+
+const NO_CACHE_HEADERS = { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' };
+const UPDATE_ATTEMPT_KEY = 'amypo.browser.lastUpdateAttempt';
+const UPDATE_RETRY_WINDOW_MS = 10 * 60 * 1000;
+
+/** Removes previously downloaded VSIX files of this extension from the temp update folder. */
+async function removeStaleVsixFiles(tempDir: string, prefix: string): Promise<void> {
+	try {
+		for (const entry of await fs.promises.readdir(tempDir)) {
+			if (entry.startsWith(prefix) && entry.endsWith('.vsix')) {
+				await fs.promises.unlink(path.join(tempDir, entry)).catch(() => { });
+			}
+		}
+	} catch { }
+}
+
 function httpsGetJson(url: string): Promise<any> {
 	const https = require('https');
 	return new Promise((resolve, reject) => {
-		https.get(url, { timeout: 5000 }, (res: any) => {
+		https.get(withCacheBuster(url), { timeout: 5000, headers: NO_CACHE_HEADERS }, (res: any) => {
 			if (res.statusCode !== 200) {
 				res.resume();
 				return reject(new Error(`HTTP ${res.statusCode}`));
@@ -40,7 +60,7 @@ function httpsGetJson(url: string): Promise<any> {
 function httpsDownload(url: string): Promise<Buffer> {
 	const https = require('https');
 	return new Promise((resolve, reject) => {
-		https.get(url, { timeout: 60000 }, (res: any) => {
+		https.get(withCacheBuster(url), { timeout: 60000, headers: NO_CACHE_HEADERS }, (res: any) => {
 			if (res.statusCode !== 200) {
 				res.resume();
 				return reject(new Error(`HTTP ${res.statusCode}`));
@@ -73,12 +93,12 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 		statusBarItem.dispose();
 
 		const extensionData = versionData.extensions
-			?.find((e: any) => e.id === 'AMYPO.amypo-browser');
+			?.find((e: any) => e.id === 'AMYPO.amypo-browser-latest');
 		const latestVersion = extensionData?.version;
 		const downloadUrl = extensionData?.downloadUrl;
 
 		if (!latestVersion || !downloadUrl) {
-			console.log('[Amypo Browser Update] Extension "AMYPO.amypo-browser" not found in version.json — skipping.');
+			console.log('[Amypo Browser Update] Extension "AMYPO.amypo-browser-latest" not found in version.json — skipping.');
 			return false;
 		}
 
@@ -96,6 +116,14 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 
 		console.log(`[Amypo Browser Update] New version found: ${latestVersion}`);
 
+		// ── Guard against an install/reload loop when the served VSIX is still the old one
+		const lastAttempt = context.globalState.get<{ version: string; time: number }>(UPDATE_ATTEMPT_KEY);
+		if (lastAttempt && lastAttempt.version === latestVersion &&Date.now() - lastAttempt.time < UPDATE_RETRY_WINDOW_MS) {
+			console.warn(`[Amypo Browser Update] Already tried installing v${latestVersion} but v${currentVersion} is still running — skipping to avoid a reload loop.`);
+			return false;
+		}
+		await context.globalState.update(UPDATE_ATTEMPT_KEY, { version: latestVersion, time: Date.now() });
+
 		await vscode.window.withProgress({
 			location: vscode.ProgressLocation.Notification,
 			title: `Amypo Browser: Updating to v${latestVersion}...`,
@@ -108,6 +136,7 @@ async function checkForExtensionUpdate(context: vscode.ExtensionContext): Promis
 			progress.report({ message: 'Saving...' });
 			const tempDir = path.join(os.tmpdir(), 'amypo-updates');
 			await fs.promises.mkdir(tempDir, { recursive: true });
+			await removeStaleVsixFiles(tempDir, 'amypo-browser-');
 			const vsixPath = path.join(tempDir, `amypo-browser-${latestVersion}.vsix`);
 			await fs.promises.writeFile(vsixPath, vsixBuffer);
 			console.log(`[Amypo Browser Update] VSIX saved: ${vsixPath}`);

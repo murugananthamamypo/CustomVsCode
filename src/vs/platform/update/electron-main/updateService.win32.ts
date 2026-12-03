@@ -6,7 +6,7 @@
 import { ChildProcess, spawn } from 'child_process';
 import { app } from 'electron';
 import { existsSync } from 'fs';
-import { mkdir, readFile, unlink } from 'fs/promises';
+import { mkdir, readdir, readFile, unlink } from 'fs/promises';
 import { release, tmpdir } from 'os';
 import { Delayer } from '../../../base/common/async.js';
 import { VSBuffer } from '../../../base/common/buffer.js';
@@ -32,6 +32,17 @@ import { ITelemetryService } from '../../telemetry/common/telemetry.js';
 import { AvailableForDownload, IUpdate, State, StateType, UpdateType } from '../common/update.js';
 import { AbstractUpdateService, createUpdateURL, IUpdateURLOptions } from './abstractUpdateService.js';
 import { INodeProcess } from '../../../base/common/platform.js';
+
+/**
+ * Appends a cache-busting query parameter so that CDNs, proxies and the
+ * Chromium HTTP cache never hand back an older copy of an update resource.
+ */
+function withCacheBuster(url: string): string {
+	return `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+}
+
+/** Headers asking every cache along the way for a fresh copy. */
+const NO_CACHE_HEADERS = { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' };
 
 interface IAvailableUpdate {
 	packagePath: string;
@@ -100,6 +111,9 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 			app.setPath('appUpdate', cachePath);
 			await this.unlink(path.join(cachePath, 'session-ending.flag'));
 		}
+
+		// ✅ Amypo: drop installers and metadata left behind by earlier updates
+		await this.cleanupStaleAmypoInstallers();
 
 		type WindowsUpdateInitEvent = { osRelease: string; osNodeRelease: string; };
 		type WindowsUpdateInitClassification = {
@@ -186,7 +200,7 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 			this.setState(State.CheckingForUpdates(explicit));
 
 			const context = await this.requestService.request(
-				{ url: updateUrl, callSite: 'amypoUpdate.check' },
+				{ url: withCacheBuster(updateUrl), headers: NO_CACHE_HEADERS, disableCache: true, callSite: 'amypoUpdate.check' },
 				CancellationToken.None
 			);
 
@@ -199,7 +213,7 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 			}
 
 			// Find the windows entry in the app array
-			const winApp = data.app.find((a: any) => a.id === 'windows');
+			const winApp = data.app.find((a: any) => a.id === 'windows_latest');
 			if (!winApp) {
 				this.logService.info('[AmypoUpdate] No Windows update section found.');
 				this.setState(State.Idle(getUpdateType(), undefined, explicit || undefined));
@@ -223,7 +237,7 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 				version: serverVersion,
 				productVersion: serverVersion,
 				url: downloadUrl,
-				sha256hash: data.app.sha256hash ?? ''
+				sha256hash: winApp.sha256hash ?? ''
 			};
 
 			this.setState(State.AvailableForDownload(update));
@@ -267,10 +281,19 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 			const downloadPath = path.join(cachePath, `AmypoCoderSetup-${version}.exe.tmp`);
 			const finalPath = path.join(cachePath, `AmypoCoderSetup-${version}.exe`);
 
+			// ✅ Remove any older/partial installers so a stale one can never be launched
+			await this.cleanupStaleAmypoInstallers();
+			await this.unlink(downloadPath);
+			await this.unlink(finalPath);
+
 			this.logService.info(`[AmypoUpdate] Downloading from: ${downloadUrl}`);
 
-			// ✅ Download using requestService
-			const context = await this.requestService.request({ url: downloadUrl, callSite: 'amypoUpdate.download' }, CancellationToken.None);
+			// ✅ Download using requestService (bypassing every HTTP cache)
+			const context = await this.requestService.request({ url: withCacheBuster(downloadUrl), headers: NO_CACHE_HEADERS, disableCache: true, callSite: 'amypoUpdate.download' }, CancellationToken.None);
+
+			if (context.res.statusCode !== 200) {
+				throw new Error(`Download failed with HTTP ${context.res.statusCode}`);
+			}
 
 			const contentLengthHeader = context.res.headers['content-length'];
 			const totalBytes = contentLengthHeader ? parseInt(String(contentLengthHeader), 10) : undefined;
@@ -303,12 +326,44 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 
 			this.availableUpdate = { packagePath: finalPath };
 			await this.saveUpdateMetadata(state.update);
-			
+
 			this.setState(State.Downloaded(state.update, true, false));
 
 		} catch (err: any) {
 			this.logService.error('[AmypoUpdate] Download failed:', err.message);
 			this.setState(State.Idle(getUpdateType(), err.message));
+		}
+	}
+
+	/**
+	 * Deletes Amypo installers (and their metadata) from the update cache folder that
+	 * are partial downloads or not newer than the running version. These would otherwise
+	 * pile up in %TEMP% and could be picked up instead of the newest release.
+	 */
+	private async cleanupStaleAmypoInstallers(): Promise<void> {
+		try {
+			const cachePath = await this.cachePath;
+			const currentVersion = this.productService.amypoAppVersion ?? '0.0.0';
+			const entries = await readdir(cachePath);
+
+			for (const entry of entries) {
+				const match = /^(?:AmypoCoderSetup|CodeSetup-[a-z]+)-(\d+(?:\.\d+)*)\.exe(\.tmp)?$/i.exec(entry);
+				if (!match) {
+					continue;
+				}
+				const [, version, isPartial] = match;
+				if (isPartial || !this.isAmypoNewer(version, currentVersion)) {
+					this.logService.info(`[AmypoUpdate] Removing stale installer: ${entry}`);
+					await this.unlink(path.join(cachePath, entry));
+				}
+			}
+
+			const metadata = await this.loadUpdateMetadata();
+			if (metadata && !this.isAmypoNewer(metadata.version, currentVersion)) {
+				await this.unlink(path.join(cachePath, 'update-metadata.json'));
+			}
+		} catch (e) {
+			this.logService.warn('[AmypoUpdate] Failed to clean stale installers', e);
 		}
 	}
 
@@ -347,7 +402,7 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 		if (this.state.type !== StateType.Ready || !this.availableUpdate) {
 			return;
 		}
-		
+
 		this.logService.info('[AmypoUpdate] Quitting and installing update...');
 
 		const spawnOptions: any = {

@@ -278,7 +278,13 @@ export class DevToolsProxy {
   };
 
   let autoInspectTimer;
+  let autoInspectRunning = false;
   async function autoInspect() {
+    clearTimeout(autoInspectTimer);
+    // Nothing to inspect while hidden; visibilitychange resumes the check
+    if (document.hidden || autoInspectRunning) { return; }
+    autoInspectRunning = true;
+    let delay = 500;
     try {
       const res = await fetch('/__amypo_chii__/targets');
       const data = await res.json();
@@ -289,12 +295,16 @@ export class DevToolsProxy {
           const wsUrl = window.location.host + '/__amypo_chii__/client/' + target.id + '?target=' + target.id;
           const inspectUrl = '/__amypo_chii__/front_end/chii_app.html?ws=' + encodeURIComponent(wsUrl);
           window.location.href = inspectUrl;
+        } else {
+          delay = 2000; // already attached, only watch for a new target
         }
       }
     } catch (e) {}
-    autoInspectTimer = setTimeout(autoInspect, 200);
+    autoInspectRunning = false;
+    autoInspectTimer = setTimeout(autoInspect, delay);
   }
   autoInspect();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { autoInspect(); } });
   window.addEventListener('beforeunload', () => { clearTimeout(autoInspectTimer); });
 </script>`;
 						html = html.replace('<head>', '<head>' + headFix);
@@ -433,8 +443,10 @@ export class DevToolsProxy {
     return urlStr.includes('__amypo_chii__') || urlStr.includes('target=');
   };
 
+  let lastNotifiedUrl = '';
   const notifyParent = () => {
     try {
+      lastNotifiedUrl = window.location.href;
       window.parent.postMessage({ 
         type: 'urlChanged', 
         url: window.location.href,
@@ -463,8 +475,10 @@ export class DevToolsProxy {
   window.addEventListener('click', () => setTimeout(notifyParent, 100));
   window.addEventListener('submit', () => setTimeout(notifyParent, 100));
   
-  // 🕒 Periodically check for changes just in case
-  setInterval(notifyParent, 500);
+  // 🕒 Periodically check for changes just in case; only notify when the URL changed
+  setInterval(() => {
+    if (!document.hidden && window.location.href !== lastNotifiedUrl) { notifyParent(); }
+  }, 1000);
 
   // Initial notification
   if (document.readyState === 'complete') notifyParent();

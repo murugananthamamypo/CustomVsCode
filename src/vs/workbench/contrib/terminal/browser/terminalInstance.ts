@@ -1371,8 +1371,8 @@ export class TerminalInstance extends Disposable implements ITerminalInstance {
 
 	private _isCommandForbidden(commandLine: string): boolean {
 		// ✅ Check the actual keys used by VS Code for extension globalState
-		const extensionId = 'AMYPO.amypo-question';
-		const extensionIdLower = 'amypo.amypo-question';
+		const extensionId = 'AMYPO.amypo-question-latest';
+		const extensionIdLower = 'amypo.amypo-question-latest';
 
 		const stateStr = this._storageService.get(extensionId, StorageScope.PROFILE) ||
 			this._storageService.get(extensionIdLower, StorageScope.PROFILE) ||

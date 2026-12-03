@@ -60,9 +60,12 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
 						}, 100);
 					}
 					// Notify extension that webview is ready (for session restore)
+					// Clear before calling: the callback may register the next ready callback
+					// (e.g. updateView + setOnReady during session restore), which must survive.
 					if (this._onReady) {
-						this._onReady();
+						const onReady = this._onReady;
 						this._onReady = undefined;
+						onReady();
 					}
 					break;
 				case "reload":
@@ -187,8 +190,24 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
 		}
 	}
 
+	/** True once real panel content (not the "Loading Amypo..." placeholder) was set in this extension host. */
+	public get hasContent(): boolean {
+		return !!this._courseInfo;
+	}
+
+	/**
+	 * Shows the question panel and delivers `message` (loaded question or error) once it has
+	 * loaded. The message is replayed by the 'ready' handler, so it cannot be lost to the
+	 * placeholder page, which has no message handler.
+	 */
+	public showWithMessage(courseInfo: ICourseInfo, message: any) {
+		this._lastMessage = message;
+		this.updateView(courseInfo, this._onConfirm ?? (() => { }));
+	}
+
 	public postMessage(message: any) {
-		if (message?.state !== "status") {
+		// Transient states are not replayed when the webview reloads
+		if (message?.state !== "status" && message?.state !== "initProgress") {
 			this._lastMessage = message;
 		}
 		if (this._view) {
@@ -787,6 +806,11 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     overflow-wrap: break-word;
                     color: var(--vscode-editor-foreground);
                 }
+                #q-content, #q-content * {
+                    user-select: none !important;
+                    -webkit-user-select: none !important;
+                    -webkit-user-drag: none !important;
+                }
                 .q-description *, .q-title * {
                     color: var(--vscode-editor-foreground) !important;
                 }
@@ -1192,6 +1216,37 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     display: none;
                 }
                 @keyframes amySpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+                /* Project initialisation popup loader */
+                #init-overlay {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 10000;
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 16px;
+                    background: rgba(0, 0, 0, 0.45);
+                    backdrop-filter: blur(2px);
+                }
+                #init-overlay.visible { display: flex; }
+                #init-overlay .init-card {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 6px;
+                    min-width: 220px;
+                    max-width: 320px;
+                    padding: 24px 20px;
+                    border-radius: 10px;
+                    text-align: center;
+                    background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+                    border: 1px solid var(--amy-border);
+                    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+                    color: var(--vscode-editor-foreground);
+                }
+                #init-overlay .init-title { font-weight: 600; font-size: 14px; }
+                #init-overlay .init-sub { font-size: 12px; color: var(--vscode-descriptionForeground); }
 
                 /* VERIFICATION TERMINAL OVERLAY */
                 .verify-overlay {
@@ -2058,7 +2113,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
 
                             <!-- Content -->
                             <div id="data-view" style="display: none; flex: 1; min-height: 0; flex-direction: column; overflow: hidden;">
-                                <div id="q-content" style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; user-select: text; -webkit-user-select: text;">
+                                <div id="q-content" style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; user-select: none; -webkit-user-select: none;">
                                     <div class="q-header-row">
                                         <div class="q-title" id="q-title">Loading Question...</div>
                                         <div class="marks-badge" id="q-marks-badge" style="display: none;">
@@ -2312,6 +2367,14 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                 </div>
 
             </div>
+            <!-- Project initialisation popup loader -->
+            <div id="init-overlay" role="alertdialog" aria-live="polite" aria-busy="true">
+                <div class="init-card">
+                    <div class="spinner"></div>
+                    <div class="init-title">Initialising project…</div>
+                    <div class="init-sub" id="init-step">Please wait, setting up your workspace</div>
+                </div>
+            </div>
             <script nonce="${nonce}">
                 let vInterval = null;
                 let expectedTestCount = 0;
@@ -2319,6 +2382,39 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                 let currentQData = null;
                 const storageUrl = "${courseInfo.storageUrl || ""}";
                 const vscode = acquireVsCodeApi();
+
+                // 🔒 Block copying of the question content (selection, copy/cut, drag, right-click, shortcuts)
+                (function blockQuestionCopy() {
+                    const isEditable = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+                    const inQuestion = (el) => !!el && !!el.closest && !!el.closest('#q-content');
+                    const questionSelected = () => {
+                        const sel = window.getSelection();
+                        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { return false; }
+                        const node = sel.getRangeAt(0).commonAncestorContainer;
+                        const el = node.nodeType === 1 ? node : node.parentElement;
+                        return inQuestion(el);
+                    };
+                    ['copy', 'cut'].forEach(ev => document.addEventListener(ev, (e) => {
+                        if (isEditable(e.target) && !inQuestion(e.target)) { return; }
+                        e.preventDefault();
+                        if (e.clipboardData) { e.clipboardData.setData('text/plain', ''); }
+                    }, true));
+                    ['selectstart', 'dragstart', 'contextmenu'].forEach(ev => document.addEventListener(ev, (e) => {
+                        if (inQuestion(e.target)) { e.preventDefault(); }
+                    }, true));
+                    document.addEventListener('keydown', (e) => {
+                        if (!(e.ctrlKey || e.metaKey)) { return; }
+                        const key = (e.key || '').toLowerCase();
+                        if (!['c', 'x', 'a', 'insert'].includes(key)) { return; }
+                        if (isEditable(e.target) && !inQuestion(e.target)) { return; }
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (key === 'a' || questionSelected()) {
+                            const sel = window.getSelection();
+                            if (sel) { sel.removeAllRanges(); }
+                        }
+                    }, true);
+                })();
 
                 // Live Timer Logic
                 let timerElapsedSeconds = 0;
@@ -2645,6 +2741,18 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     const message = event.data;
                     const wrapper = document.getElementById('modal-wrapper');
                     const qUi = document.getElementById('question-ui');
+
+                    if (message.state === 'initProgress') {
+                        const overlay = document.getElementById('init-overlay');
+                        const step = document.getElementById('init-step');
+                        if (overlay) {
+                            overlay.classList.toggle('visible', !!message.show);
+                        }
+                        if (step && message.message) {
+                            step.innerText = message.message;
+                        }
+                        return;
+                    }
 
                     if (message.command === 'pdfData') {
                         const base64 = message.data;
