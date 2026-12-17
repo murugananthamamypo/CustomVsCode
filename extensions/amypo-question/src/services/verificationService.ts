@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 import * as path from 'path';
 import * as fs from 'fs';
+import * as os from 'os';
 import { exec } from 'child_process';
 import axios from 'axios';
 import * as vscode from 'vscode';
@@ -202,6 +203,87 @@ export function parseReactTestResults(output: string) {
 	}
 
 	return results;
+}
+
+// Shortens a Vitest failure message for students: drops colours, the stack trace,
+// Testing Library's role list / page HTML dump, and absolute project paths.
+function cleanVitestError(message: string, projectRoot: string): string {
+	let msg = (message || '').replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+
+	const stackAt = msg.search(/\n\s+at /);
+	if (stackAt !== -1) msg = msg.slice(0, stackAt);
+
+	for (const marker of ['\n\nHere are the accessible roles', '\n\nIgnored nodes', '\n\n<body>']) {
+		const i = msg.indexOf(marker);
+		if (i !== -1) msg = msg.slice(0, i);
+	}
+
+	msg = msg.split(projectRoot + path.sep).join('').split(projectRoot).join('').trim();
+	return msg.length > 1000 ? msg.slice(0, 1000) + '…' : msg;
+}
+
+// Reads the Vitest JSON report (--reporter=json). Keeps titles, status and a cleaned
+// error per failed test (see cleanVitestError) — never the raw failureMessages.
+export function readVitestReport(reportPath: string, projectRoot: string = '') {
+	const errorDetails: { title: string; message: string }[] = [];
+	const results: any = {
+		total: 0,
+		passed: 0,
+		failed: 0,
+		skipped: 0,
+		errors: 0,
+		passedTests: [] as string[],
+		failedTests: [] as string[],
+		skippedTests: [] as string[],
+		errorTests: [] as string[]
+	};
+
+	if (!reportPath || !fs.existsSync(reportPath)) return { results, errorDetails, found: false };
+
+	try {
+		const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+		results.total = report.numTotalTests ?? 0;
+		results.passed = report.numPassedTests ?? 0;
+		results.failed = report.numFailedTests ?? 0;
+		results.skipped = (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0);
+
+		for (const file of report.testResults ?? []) {
+			// A file that fails to load (e.g. syntax error in the student's code) has no tests, only a message
+			if (file.status === 'failed' && !(file.assertionResults ?? []).length && file.message) {
+				errorDetails.push({ title: 'Test file could not run', message: cleanVitestError(file.message, projectRoot) });
+			}
+			for (const t of file.assertionResults ?? []) {
+				if (t.status === 'passed') results.passedTests.push(t.title);
+				else if (t.status === 'failed') {
+					results.failedTests.push(t.title);
+					errorDetails.push({ title: t.title, message: cleanVitestError((t.failureMessages ?? [])[0], projectRoot) });
+				}
+				else results.skippedTests.push(t.title);
+			}
+		}
+	} catch (e) {
+		console.error('Failed to read Vitest report:', e);
+	} finally {
+		fs.rmSync(reportPath, { force: true });
+	}
+
+	return { results, errorDetails, found: true };
+}
+
+// Builds the text shown in the student's Terminal box instead of the raw Vitest output.
+function buildReactTerminalOutput(results: any, errorDetails: { title: string; message: string }[], duration: string): string {
+	const lines = [`Tests run: ${results.total}   Passed: ${results.passed}   Failed: ${results.failed}   Time: ${duration}s`, ''];
+
+	if (errorDetails.length === 0 && results.failed === 0) {
+		lines.push('✓ All test cases passed.');
+	}
+	for (const e of errorDetails) {
+		lines.push(`✕ ${e.title}`);
+		if (e.message) lines.push(e.message.split('\n').map(l => '  ' + l).join('\n'));
+		lines.push('');
+	}
+
+	return lines.join('\n').trimEnd();
 }
 
 function cleanAuthToken(t: string | undefined): string {
@@ -438,14 +520,14 @@ export async function verifyReact(request: VerificationRequest) {
 		console.log('🧪 Running React tests in:', projectRoot);
 
 		const testStartTime = Date.now();
-		const testCmd = `npm test -- src/testcase --watchAll=false`;
+		const reportPath = path.join(os.tmpdir(), `amypo-react-${Date.now()}.json`);
+		const testCmd = `npx vitest run src/testcase --reporter=json --outputFile="${reportPath}"`;
 
 		const { stdout, stderr, exitCode } = await execAllowFail(testCmd, { cwd: projectRoot });
-		const fullOutput = `${stdout || ''}${stderr ? '\n' + stderr : ''}`;
 		const testDuration = ((Date.now() - testStartTime) / 1000).toFixed(2);
 		const testSuccess = exitCode === 0;
 
-		const parsedResults = parseReactTestResults(fullOutput);
+		const { results: parsedResults, errorDetails, found: reportFound } = readVitestReport(reportPath, projectRoot);
 
 		console.log(`✓ Tests completed in ${testDuration} seconds`);
 
@@ -464,6 +546,12 @@ export async function verifyReact(request: VerificationRequest) {
 				parsedResults.failed = parsedResults.total;
 			}
 		}
+
+		// No report means Vitest itself could not start (missing install, broken config) —
+		// show its own error, minus the temp report path.
+		const fullOutput = reportFound
+			? buildReactTerminalOutput(parsedResults, errorDetails, testDuration)
+			: `Tests could not be run.\n\n${stdout || ''}${stderr ? '\n' + stderr : ''}`.split(reportPath).join('').trim();
 
 		return {
 			success: testSuccess,

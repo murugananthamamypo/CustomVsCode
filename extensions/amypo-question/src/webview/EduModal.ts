@@ -28,6 +28,94 @@ export interface ICourseInfo {
 	timer?: number;
 }
 
+/** Amypo colour + font tokens, shared by every page of the panel. The only place colours are defined. */
+const AMY_THEME_TOKENS = `
+                /* ═══ AMYPO DESIGN TOKENS ═══
+                   Palette = the Amypo website (next): Tailwind emerald brand + its error/warning tokens.
+                   Every colour is defined ONLY here; the rest of the panel uses var(--amy-*). */
+                :root {
+                    /* Raw palette */
+                    --amy-emerald-50: #ecfdf5;
+                    --amy-emerald-100: #d1fae5;
+                    --amy-emerald-300: #6ee7b7;
+                    --amy-emerald-400: #34d399;
+                    --amy-emerald-500: #10b981;
+                    --amy-emerald-600: #059669;
+                    --amy-emerald-700: #047857;
+                    --amy-error: #ff6a55;
+                    --amy-error-deep: #d63c27;
+                    --amy-error-light: #ff8a78;
+                    --amy-warning: #f59e0b;
+                    --amy-warning-deep: #b45309;
+                    --amy-warning-light: #fbbf24;
+                    --amy-white: #ffffff;
+                    --amy-black: #000000;
+                    --amy-gray-500: #737373;
+
+                    /* Fonts */
+                    --amy-font: 'Poppins', var(--vscode-font-family, system-ui), -apple-system, 'Segoe UI', sans-serif;
+                    --amy-mono: var(--vscode-editor-font-family, Consolas, 'Courier New', monospace);
+
+                    /* Semantic colours (light theme) */
+                    --amy-primary: var(--amy-emerald-600);
+                    --amy-primary-hover: var(--amy-emerald-700);
+                    --amy-primary-text: var(--amy-emerald-700);
+                    --amy-on-primary: var(--amy-white);
+                    --amy-on-primary-muted: color-mix(in srgb, var(--amy-white) 85%, transparent);
+                    --amy-success: var(--amy-emerald-500);
+                    --amy-success-text: var(--amy-emerald-700);
+                    --amy-danger: var(--amy-error);
+                    --amy-danger-text: var(--amy-error-deep);
+                    --amy-warning-text: var(--amy-warning-deep);
+
+                    --amy-primary-soft: color-mix(in srgb, var(--amy-emerald-500) 12%, transparent);
+                    --amy-success-soft: color-mix(in srgb, var(--amy-emerald-500) 12%, transparent);
+                    --amy-danger-soft: color-mix(in srgb, var(--amy-error) 12%, transparent);
+                    --amy-warning-soft: color-mix(in srgb, var(--amy-warning) 14%, transparent);
+                    --amy-primary-glow: color-mix(in srgb, var(--amy-emerald-600) 28%, transparent);
+
+                    /* Surfaces follow the student's VS Code theme */
+                    --amy-bg: var(--vscode-editor-background, var(--amy-white));
+                    --amy-surface: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, var(--amy-emerald-50)));
+                    --amy-subtle: color-mix(in srgb, var(--amy-gray-500) 9%, transparent);
+                    --amy-hover: var(--vscode-list-hoverBackground, var(--amy-subtle));
+                    --amy-fg: var(--vscode-foreground, var(--amy-black));
+                    --amy-muted: var(--vscode-descriptionForeground, var(--amy-gray-500));
+                    --amy-border: var(--vscode-widget-border, color-mix(in srgb, var(--amy-gray-500) 22%, transparent));
+                    --amy-focus: var(--amy-primary);
+                    --amy-scrollbar: var(--vscode-scrollbarSlider-background, color-mix(in srgb, var(--amy-gray-500) 25%, transparent));
+                    --amy-scrollbar-hover: var(--vscode-scrollbarSlider-hoverBackground, color-mix(in srgb, var(--amy-gray-500) 40%, transparent));
+                    --amy-scrim: color-mix(in srgb, var(--amy-black) 50%, transparent);
+                    --amy-paper: var(--amy-white);
+
+                    /* SRS search highlight */
+                    --amy-highlight: color-mix(in srgb, var(--amy-warning-light) 45%, transparent);
+                    --amy-highlight-border: color-mix(in srgb, var(--amy-warning) 70%, transparent);
+                    --amy-highlight-active: color-mix(in srgb, var(--amy-emerald-400) 55%, transparent);
+                    --amy-highlight-active-border: var(--amy-emerald-700);
+
+                    --amy-radius-sm: 6px;
+                    --amy-radius: 10px;
+                    --amy-radius-lg: 14px;
+                    --amy-shadow-sm: 0 1px 2px color-mix(in srgb, var(--amy-black) 6%, transparent);
+                    --amy-shadow: 0 6px 20px color-mix(in srgb, var(--amy-black) 12%, transparent);
+                    --amy-shadow-lg: 0 20px 48px color-mix(in srgb, var(--amy-black) 28%, transparent);
+                    --amy-ease: cubic-bezier(0.16, 1, 0.3, 1);
+                }
+                /* Dark themes: the website's dark-mode pattern (emerald-400 text) */
+                body.vscode-dark, body.vscode-high-contrast {
+                    --amy-primary-text: var(--amy-emerald-400);
+                    --amy-success-text: var(--amy-emerald-400);
+                    --amy-danger-text: var(--amy-error-light);
+                    --amy-warning-text: var(--amy-warning-light);
+                    --amy-primary-soft: color-mix(in srgb, var(--amy-emerald-500) 18%, transparent);
+                    --amy-success-soft: color-mix(in srgb, var(--amy-emerald-500) 16%, transparent);
+                    --amy-danger-soft: color-mix(in srgb, var(--amy-error) 16%, transparent);
+                    --amy-shadow: 0 6px 20px color-mix(in srgb, var(--amy-black) 35%, transparent);
+                    --amy-shadow-lg: 0 20px 48px color-mix(in srgb, var(--amy-black) 55%, transparent);
+                }
+`;
+
 export class EduViewProvider implements vscode.WebviewViewProvider {
 	public static readonly viewType = "amypoEduView";
 	private _view?: vscode.WebviewView;
@@ -217,13 +305,17 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
 
 	private _getLoadingHtml(): string {
 		return `<!DOCTYPE html>
-        <html><body style="display:flex;align-items:center;justify-content:center;height:100%;
-        background:var(--vscode-editor-background);color:var(--vscode-foreground);font-family:var(--vscode-font-family);">
+        <html><head><style>${AMY_THEME_TOKENS}
+            body { display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0;
+                background: var(--amy-bg); color: var(--amy-muted); font-family: var(--amy-font); }
+            .spinner { border: 3px solid var(--amy-primary-soft); border-top-color: var(--amy-primary); width: 30px; height: 30px;
+                border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 14px; }
+            @keyframes spin { to { transform: rotate(360deg); } }
+        </style></head><body>
             <div style="text-align:center;">
-                <div style="border:4px solid rgba(0,0,0,0.1);width:36px;height:36px;border-radius:50%;border-left-color:#0984e3;animation:spin 1s linear infinite;margin:0 auto 16px;"></div>
-                <div>Loading Amypo...</div>
+                <div class="spinner"></div>
+                <div>Loading Amypo…</div>
             </div>
-            <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
             <script>
                 const vscode = acquireVsCodeApi();
                 vscode.postMessage({ command: 'ready' });
@@ -248,29 +340,29 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
 			   </div>`
 				: "";
 
+		const userInitials =
+			(courseInfo.user_name || "")
+				.trim()
+				.split(/\s+/)
+				.filter(Boolean)
+				.slice(0, 2)
+				.map((w) => w[0].toUpperCase())
+				.join("") || "Me";
+		const languageChips = (courseInfo.languages || [])
+			.map((l: any) => `<span class="q-meta-chip">${l}</span>`)
+			.join("");
+
 		return `<!DOCTYPE html>
         <html lang="en" style="height: 100%; margin: 0; padding: 0; overflow: hidden;">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; script-src 'nonce-${nonce}' https://cdnjs.cloudflare.com; worker-src https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; frame-src https://1102amy21.amypo.ai https://endpoint.amypo.ai https://docs.google.com https://drive.google.com https://mozilla.github.io blob: data:; object-src 'none';">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; script-src 'nonce-${nonce}' https://cdnjs.cloudflare.com; worker-src https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://1102amy21.amypo.ai https://endpoint.amypo.ai https://docs.google.com https://drive.google.com https://mozilla.github.io blob: data:; object-src 'none';">
             <script nonce="${nonce}" src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
             <style>
-                :root {
-                    --amy-primary: #3b82f6;
-                    --amy-primary-hover: #2563eb;
-                    --amy-success: #10b981;
-                    --amy-success-hover: #059669;
-                    --amy-warning: #f59e0b;
-                    --amy-danger: #ef4444;
-                    --amy-border: var(--vscode-widget-border, rgba(128, 128, 128, 0.2));
-                    --amy-bg-card: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #1e1e1e));
-                    --amy-card-hover: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.05));
-                }
-
-                * {
-                    box-sizing: border-box;
-                }
+${AMY_THEME_TOKENS}
+                * { box-sizing: border-box; }
 
                 html, body {
                     margin: 0;
@@ -278,30 +370,58 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     width: 100%;
                     height: 100%;
                     overflow: hidden;
-                    background: var(--vscode-editor-background);
-                    color: var(--vscode-editor-foreground);
-                    font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+                    background: var(--amy-bg);
+                    color: var(--amy-fg);
+                    font-family: var(--amy-font);
                     font-size: 13px;
                     line-height: 1.5;
+                    -webkit-font-smoothing: antialiased;
+                }
+                button, input { font-family: inherit; }
+                button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+                    outline: 2px solid var(--amy-focus);
+                    outline-offset: 2px;
                 }
 
-                /* Scrollbar styling */
-                ::-webkit-scrollbar {
-                    width: 6px;
-                    height: 6px;
-                }
-                ::-webkit-scrollbar-track {
-                    background: transparent;
-                }
+                ::-webkit-scrollbar { width: 6px; height: 6px; }
+                ::-webkit-scrollbar-track { background: transparent; }
                 ::-webkit-scrollbar-thumb {
-                    background: var(--vscode-scrollbarSlider-background, rgba(128, 128, 128, 0.25));
+                    background: var(--amy-scrollbar);
                     border-radius: 4px;
                 }
                 ::-webkit-scrollbar-thumb:hover {
-                    background: var(--vscode-scrollbarSlider-hoverBackground, rgba(128, 128, 128, 0.4));
+                    background: var(--amy-scrollbar-hover);
                 }
 
-                /* MODAL / WELCOME SCREEN */
+                @keyframes modalFadeIn {
+                    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+                    to { opacity: 1; transform: translateY(0) scale(1); }
+                }
+                @keyframes amySpin { to { transform: rotate(360deg); } }
+
+                /* ═══ SHARED BUTTONS ═══ */
+                .btn-start, .result-done-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    background: var(--amy-primary);
+                    color: var(--amy-on-primary);
+                    border: none;
+                    border-radius: var(--amy-radius);
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+                    box-shadow: 0 4px 14px var(--amy-primary-glow);
+                }
+                .btn-start { padding: 12px 24px; font-size: 14px; width: 100%; }
+                .btn-start:hover, .result-done-btn:hover {
+                    background: var(--amy-primary-hover);
+                    transform: translateY(-1px);
+                }
+                .btn-start:active, .result-done-btn:active { transform: translateY(0); }
+
+                /* ═══ WELCOME & GUIDELINES ═══ */
                 #modal-wrapper {
                     position: absolute;
                     inset: 0;
@@ -310,145 +430,109 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     align-items: center;
                     overflow-y: auto;
                     padding: 24px;
-                    background: var(--vscode-editor-background);
+                    background: var(--amy-bg);
                     z-index: 100;
                 }
                 #modal-content {
-                    background: var(--amy-bg-card);
-                    color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+                    background: var(--amy-surface);
                     border: 1px solid var(--amy-border);
-                    border-radius: 16px;
+                    border-radius: var(--amy-radius-lg);
                     width: 100%;
-                    max-width: 480px;
+                    max-width: 460px;
                     padding: 36px 32px;
                     text-align: center;
-                    box-shadow: 0 20px 48px rgba(0,0,0,0.25);
-                    animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-                }
-                @keyframes modalFadeIn {
-                    from { opacity: 0; transform: translateY(8px) scale(0.98); }
-                    to { opacity: 1; transform: translateY(0) scale(1); }
+                    box-shadow: var(--amy-shadow);
+                    animation: modalFadeIn 0.3s var(--amy-ease);
                 }
                 .illustration {
-                    max-width: 150px;
+                    max-width: 120px;
                     height: auto;
                     margin: 0 auto 20px;
                     display: block;
-                    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.15));
                 }
                 .title {
-                    font-size: 22px;
+                    font-size: 20px;
                     font-weight: 700;
-                    letter-spacing: -0.3px;
-                    color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-                    margin-bottom: 6px;
+                    letter-spacing: -0.2px;
+                    margin-bottom: 4px;
                     text-transform: capitalize;
                 }
                 .subtext {
-                    font-size: 14px;
-                    color: var(--vscode-descriptionForeground);
+                    font-size: 13px;
+                    color: var(--amy-muted);
                     margin-bottom: 20px;
-                    font-weight: 500;
                 }
                 .languages {
                     display: flex;
                     flex-wrap: wrap;
                     justify-content: center;
                     gap: 6px;
-                    margin-bottom: 26px;
+                    margin-bottom: 24px;
                 }
                 .lang-tag {
-                    background: var(--vscode-badge-background, rgba(59, 130, 246, 0.15));
-                    color: var(--vscode-badge-foreground, var(--vscode-foreground));
-                    padding: 4px 12px;
-                    border-radius: 20px;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
+                    padding: 3px 12px;
+                    border-radius: 999px;
                     font-size: 11px;
                     font-weight: 600;
-                    border: 1px solid var(--amy-border);
-                    letter-spacing: 0.3px;
                 }
-                .buttons {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 12px;
-                    justify-content: center;
+                .buttons { display: flex; flex-direction: column; gap: 12px; }
+                .welcome-error {
+                    color: var(--amy-danger-text);
+                    background: var(--amy-danger-soft);
+                    border: 1px solid var(--amy-danger);
+                    border-radius: var(--amy-radius);
+                    padding: 12px;
+                    margin-top: 16px;
+                    font-weight: 500;
                 }
-                .btn-start {
-                    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                    color: #ffffff;
-                    padding: 12px 24px;
-                    border-radius: 10px;
-                    border: none;
-                    font-size: 14px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.2s ease;
-                    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-                    letter-spacing: 0.3px;
-                }
-                .btn-start:hover {
-                    background: linear-gradient(135deg, #059669 0%, #047857 100%);
-                    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
-                    transform: translateY(-1px);
-                }
-                .btn-start:active {
-                    transform: translateY(0);
-                }
-
-                /* Guidelines */
                 .guidelines-title {
-                    font-size: 18px;
+                    font-size: 17px;
                     font-weight: 700;
-                    color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-                    margin-bottom: 20px;
-                    text-align: center;
-                    letter-spacing: -0.2px;
+                    margin-bottom: 18px;
                 }
                 .guidelines-list {
                     list-style: none;
                     padding: 0;
                     margin: 0 0 24px 0;
-                    font-size: 13px;
-                    color: var(--vscode-descriptionForeground);
+                    font-size: 12.5px;
+                    color: var(--amy-fg);
                     text-align: left;
-                    max-height: 320px;
+                    max-height: 340px;
                     overflow-y: auto;
                     display: flex;
                     flex-direction: column;
-                    gap: 12px;
+                    gap: 8px;
                 }
                 .guidelines-list li {
                     display: flex;
                     align-items: flex-start;
-                    line-height: 1.5;
-                    background: rgba(128, 128, 128, 0.05);
+                    gap: 10px;
+                    line-height: 1.55;
+                    background: var(--amy-subtle);
                     padding: 10px 14px;
-                    border-radius: 8px;
-                    border: 1px solid var(--amy-border);
+                    border-radius: var(--amy-radius);
                 }
                 .bullet-icon {
-                    min-width: 8px;
-                    height: 8px;
-                    background-color: var(--amy-success);
+                    min-width: 7px;
+                    height: 7px;
+                    background: var(--amy-primary);
                     border-radius: 50%;
-                    margin-right: 12px;
-                    margin-top: 6px;
-                    box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+                    margin-top: 7px;
                 }
 
-                /* QUESTION UI SHELL */
+                /* ═══ QUESTION UI SHELL ═══ */
                 #question-ui {
                     display: none;
                     position: absolute;
                     inset: 0;
                     flex-direction: column;
                     overflow: hidden;
-                    background-color: var(--vscode-editor-background);
+                    background: var(--amy-bg);
                 }
-
-                /* MODERN HEADER & TOPBAR */
                 .topbar {
-                    background: var(--vscode-editorWidget-background, var(--amy-bg-card));
+                    background: var(--amy-surface);
                     padding: 8px 14px;
                     display: flex;
                     justify-content: space-between;
@@ -458,64 +542,33 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     flex-shrink: 0;
                     position: relative;
                     z-index: 50;
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
                 }
-                .topbar-left {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    min-width: 0;
-                    flex-wrap: wrap;
-                }
-                .logo-container {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    text-decoration: none;
-                }
-                .logo {
-                    height: 22px;
-                    width: auto;
-                    display: block;
-                    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.1));
-                }
+                .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+                .logo-container { display: flex; align-items: center; }
+                .logo { height: 22px; width: auto; display: block; }
                 .breadcrumb-wrapper {
                     display: flex;
                     align-items: center;
                     gap: 6px;
                     font-size: 12px;
-                    color: var(--vscode-descriptionForeground);
+                    color: var(--amy-muted);
                     border-left: 1px solid var(--amy-border);
                     padding-left: 10px;
                     white-space: nowrap;
                     overflow: hidden;
-                    text-overflow: ellipsis;
+                    min-width: 0;
                 }
                 .breadcrumb-course {
                     font-weight: 600;
-                    color: var(--vscode-foreground);
-                    max-width: 140px;
+                    color: var(--amy-fg);
+                    max-width: 160px;
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
-                .breadcrumb-divider {
-                    opacity: 0.5;
-                }
-                .breadcrumb-module {
-                    color: var(--vscode-descriptionForeground);
-                    max-width: 120px;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
+                .breadcrumb-divider { opacity: 0.5; }
+                .breadcrumb-module { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+                .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-                .topbar-right {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    flex-shrink: 0;
-                }
-
-                /* UI Icon Helper */
                 .ui-icon {
                     display: inline-flex;
                     align-items: center;
@@ -524,143 +577,92 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     flex-shrink: 0;
                     line-height: 1;
                 }
-                .ui-icon svg {
-                    display: block;
-                    stroke: currentColor;
-                }
+                .ui-icon svg { display: block; stroke: currentColor; }
 
-                /* Modern Chips / Meta pills in Header */
                 .meta-chip {
                     display: inline-flex;
                     align-items: center;
                     gap: 5px;
-                    padding: 4px 9px;
-                    background: rgba(128, 128, 128, 0.08);
-                    border: 1px solid var(--amy-border);
-                    border-radius: 6px;
-                    font-size: 11px;
+                    padding: 4px 10px;
+                    background: var(--amy-subtle);
+                    border: 1px solid transparent;
+                    border-radius: 999px;
+                    font-size: 11.5px;
                     font-weight: 500;
-                    color: var(--vscode-foreground);
                     cursor: pointer;
                     user-select: none;
-                    transition: all 0.15s ease;
+                    transition: background 0.15s ease, border-color 0.15s ease;
                 }
-                .meta-chip:hover {
-                    background: var(--amy-card-hover);
-                    border-color: var(--vscode-focusBorder, var(--amy-primary));
-                }
-                .meta-chip .chip-caret {
-                    font-size: 8px;
-                    opacity: 0.6;
-                    margin-left: 2px;
-                }
+                .meta-chip:hover { background: var(--amy-hover); border-color: var(--amy-border); }
+                .meta-chip .chip-caret { font-size: 8px; opacity: 0.6; }
 
-                /* Assessment Timer Pill */
                 .timer-pill {
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
-                    background: rgba(16, 185, 129, 0.1);
-                    border: 1px solid rgba(16, 185, 129, 0.3);
-                    color: var(--vscode-foreground);
-                    padding: 4px 10px;
-                    border-radius: 20px;
+                    background: var(--amy-success-soft);
+                    color: var(--amy-success-text);
+                    padding: 4px 11px;
+                    border-radius: 999px;
                     font-size: 12px;
                     font-weight: 600;
-                    letter-spacing: 0.5px;
-                    font-family: var(--vscode-editor-font-family, monospace);
+                    font-variant-numeric: tabular-nums;
                 }
                 .timer-pulse {
                     width: 7px;
                     height: 7px;
-                    background-color: var(--amy-success);
+                    background: var(--amy-success);
                     border-radius: 50%;
-                    box-shadow: 0 0 8px var(--amy-success);
                     animation: pulseDot 2s infinite ease-in-out;
                 }
                 @keyframes pulseDot {
                     0%, 100% { opacity: 1; transform: scale(1); }
                     50% { opacity: 0.4; transform: scale(0.85); }
                 }
-
-                /* Version Tag */
                 .version-tag {
-                    font-size: 10px;
-                    background: rgba(59, 130, 246, 0.12);
-                    color: #60a5fa;
-                    border: 1px solid rgba(59, 130, 246, 0.25);
+                    font-size: 10.5px;
+                    color: var(--amy-muted);
                     padding: 2px 8px;
-                    border-radius: 12px;
-                    font-weight: 700;
-                    letter-spacing: 0.3px;
+                    border-radius: 999px;
+                    border: 1px solid var(--amy-border);
+                    font-weight: 500;
                 }
 
-                /* Tooltip Card Popovers (Anchored to right, high z-index, solid background) */
-                .tooltip-container {
-                    position: relative;
-                }
+                .tooltip-container { position: relative; }
                 .tooltip-content {
                     display: none;
                     position: absolute;
                     top: calc(100% + 6px);
                     right: 0;
-                    left: auto;
-                    background: var(--vscode-editorWidget-background, #ffffff);
-                    color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
-                    border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.3));
-                    border-radius: 8px;
-                    box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+                    background: var(--amy-surface);
+                    border: 1px solid var(--amy-border);
+                    border-radius: var(--amy-radius);
+                    box-shadow: var(--amy-shadow);
                     padding: 14px 16px;
                     z-index: 1000;
                     font-size: 12px;
                     min-width: 250px;
                     max-width: 320px;
-                    animation: tooltipFadeIn 0.15s ease-out;
-                }
-                @keyframes tooltipFadeIn {
-                    from { opacity: 0; transform: translateY(-4px); }
-                    to { opacity: 1; transform: translateY(0); }
+                    animation: modalFadeIn 0.15s ease-out;
                 }
                 .tooltip-container:hover .tooltip-content,
-                .tooltip-container:focus-within .tooltip-content {
-                    display: block;
-                }
+                .tooltip-container:focus-within .tooltip-content { display: block; }
                 .tooltip-title {
-                    font-size: 12px;
-                    font-weight: 700;
-                    color: var(--vscode-foreground);
+                    font-size: 12.5px;
+                    font-weight: 600;
                     margin-bottom: 10px;
-                    padding-bottom: 6px;
+                    padding-bottom: 8px;
                     border-bottom: 1px solid var(--amy-border);
                     display: flex;
                     align-items: center;
                     gap: 6px;
                 }
-                .tooltip-grid {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 6px;
-                }
-                .tooltip-row {
-                    display: flex;
-                    justify-content: space-between;
-                    gap: 8px;
-                    line-height: 1.4;
-                }
-                .tooltip-row .k {
-                    color: var(--vscode-descriptionForeground);
-                    font-weight: 500;
-                    white-space: nowrap;
-                }
-                .tooltip-row .v {
-                    color: var(--vscode-foreground);
-                    font-weight: 600;
-                    text-align: right;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
+                .tooltip-grid { display: flex; flex-direction: column; gap: 6px; }
+                .tooltip-row { display: flex; justify-content: space-between; gap: 12px; line-height: 1.4; }
+                .tooltip-row .k { color: var(--amy-muted); white-space: nowrap; }
+                .tooltip-row .v { font-weight: 500; text-align: right; overflow: hidden; text-overflow: ellipsis; }
 
-                /* MAIN LAYOUT */
+                /* ═══ MAIN CONTENT ═══ */
                 .main-layout {
                     flex: 1;
                     min-height: 0;
@@ -668,106 +670,84 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     flex-direction: column;
                     overflow: hidden;
                     position: relative;
-                    margin: 10px 12px 78px 12px;
+                    margin: 12px;
                     z-index: 1;
                 }
                 .content-area {
                     flex: 1;
                     min-height: 0;
-                    background: var(--vscode-editor-background);
-                    border-radius: 10px;
+                    background: var(--amy-bg);
+                    border-radius: var(--amy-radius-lg);
                     border: 1px solid var(--amy-border);
                     display: flex;
                     flex-direction: column;
                     overflow: hidden;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+                    box-shadow: var(--amy-shadow-sm);
                 }
-
-                /* MODERN NAVIGATION & SEGMENTED TABS */
                 .content-header {
-                    padding: 8px 12px;
+                    padding: 8px 10px;
                     border-bottom: 1px solid var(--amy-border);
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
-                    background: var(--amy-bg-card);
-                    border-radius: 10px 10px 0 0;
+                    background: var(--amy-surface);
                     gap: 8px;
                 }
                 .tab-segment-group {
                     display: flex;
                     align-items: center;
-                    background: rgba(128, 128, 128, 0.1);
+                    background: var(--amy-subtle);
                     padding: 3px;
-                    border-radius: 8px;
+                    border-radius: var(--amy-radius);
                     gap: 2px;
                 }
                 .tab-btn {
                     padding: 6px 14px;
                     cursor: pointer;
                     font-size: 12px;
-                    font-weight: 600;
-                    color: var(--vscode-descriptionForeground);
-                    border-radius: 6px;
+                    font-weight: 500;
+                    color: var(--amy-muted);
+                    border-radius: 8px;
                     border: none;
                     background: transparent;
-                    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+                    transition: all 0.2s var(--amy-ease);
                     display: flex;
                     align-items: center;
-                    gap: 6px;
+                    gap: 4px;
                     user-select: none;
                 }
-                .tab-btn:hover {
-                    color: var(--vscode-foreground);
-                    background: rgba(128, 128, 128, 0.08);
-                }
+                .tab-btn:hover { color: var(--amy-fg); }
                 .tab-btn.active {
-                    color: var(--vscode-foreground);
-                    background: var(--vscode-editor-background);
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+                    color: var(--amy-primary-text);
+                    background: var(--amy-bg);
+                    font-weight: 600;
+                    box-shadow: var(--amy-shadow-sm);
                 }
                 .tab-badge {
-                    font-size: 9px;
+                    font-size: 9.5px;
                     padding: 1px 6px;
-                    border-radius: 10px;
-                    background: rgba(59, 130, 246, 0.18);
-                    color: #60a5fa;
-                    font-weight: 700;
+                    border-radius: 999px;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
+                    font-weight: 600;
                 }
-
-                .header-actions {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                }
+                .header-actions { display: flex; align-items: center; gap: 6px; }
                 .icon-action-btn {
-                    padding: 5px 9px;
-                    border-radius: 6px;
+                    padding: 5px 11px;
+                    border-radius: 8px;
                     border: 1px solid var(--amy-border);
                     background: transparent;
-                    color: var(--vscode-foreground);
-                    font-size: 11px;
-                    font-weight: 600;
+                    color: var(--amy-fg);
+                    font-size: 11.5px;
+                    font-weight: 500;
                     cursor: pointer;
                     display: inline-flex;
                     align-items: center;
-                    gap: 5px;
+                    gap: 4px;
                     transition: all 0.15s ease;
                 }
-                .icon-action-btn:hover {
-                    background: var(--amy-card-hover);
-                    border-color: var(--vscode-focusBorder, var(--amy-primary));
-                }
+                .icon-action-btn:hover { background: var(--amy-primary-soft); border-color: var(--amy-primary); color: var(--amy-primary-text); }
 
-                /* QUESTION BODY */
-                .question-body {
-                    padding: 20px;
-                    flex: 1;
-                    overflow-y: auto;
-                    color: var(--vscode-editor-foreground);
-                    user-select: none;
-                    -webkit-user-select: none;
-                }
                 .q-header-row {
                     display: flex;
                     align-items: flex-start;
@@ -778,33 +758,29 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     border-bottom: 1px solid var(--amy-border);
                 }
                 .q-title {
-                    font-size: 20px;
+                    font-size: 18px;
                     font-weight: 700;
-                    letter-spacing: -0.3px;
-                    line-height: 1.3;
+                    letter-spacing: -0.2px;
+                    line-height: 1.35;
                     margin: 0;
-                    color: var(--vscode-foreground);
                 }
                 .marks-badge {
                     display: inline-flex;
                     align-items: center;
                     gap: 4px;
-                    background: rgba(245, 158, 11, 0.12);
-                    color: #fbbf24;
-                    border: 1px solid rgba(245, 158, 11, 0.3);
-                    border-radius: 6px;
-                    padding: 4px 10px;
-                    font-size: 11px;
-                    font-weight: 700;
+                    background: var(--amy-warning-soft);
+                    color: var(--amy-warning-text);
+                    border-radius: 999px;
+                    padding: 4px 11px;
+                    font-size: 11.5px;
+                    font-weight: 600;
                     white-space: nowrap;
                 }
-
                 .q-description {
                     font-size: 13.5px;
-                    line-height: 1.7;
+                    line-height: 1.75;
                     margin-bottom: 24px;
                     overflow-wrap: break-word;
-                    color: var(--vscode-editor-foreground);
                 }
                 #q-content, #q-content * {
                     user-select: none !important;
@@ -812,71 +788,76 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     -webkit-user-drag: none !important;
                 }
                 .q-description *, .q-title * {
-                    color: var(--vscode-editor-foreground) !important;
+                    color: var(--amy-fg) !important;
+                    font-family: var(--amy-font) !important;
+                }
+                .q-description pre, .q-description code, .q-description pre *, .q-description code * {
+                    font-family: var(--amy-mono) !important;
                 }
                 .q-description img {
                     max-width: 100%;
                     height: auto;
                     margin: 16px 0 24px 0;
-                    border-radius: 8px;
-                    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+                    border-radius: var(--amy-radius);
                     display: block !important;
                     float: none !important;
                     border: 1px solid var(--amy-border);
                 }
-                .q-description ul, .q-description ol {
-                    padding-left: 22px;
-                    margin-bottom: 16px;
-                }
-                .q-description li {
-                    margin-bottom: 6px;
-                    line-height: 1.6;
-                }
+                .q-description ul, .q-description ol { padding-left: 22px; margin-bottom: 16px; }
+                .q-description li { margin-bottom: 6px; line-height: 1.65; }
                 .q-description table {
                     width: 100%;
                     border-collapse: collapse;
                     margin: 18px 0;
-                    border-radius: 6px;
-                    overflow: hidden;
                     border: 1px solid var(--amy-border);
                 }
                 .q-description th {
-                    background: rgba(128, 128, 128, 0.1);
+                    background: var(--amy-subtle);
                     font-weight: 600;
                     border: 1px solid var(--amy-border);
                     padding: 8px 12px;
                     text-align: left;
                 }
-                .q-description td {
-                    border: 1px solid var(--amy-border);
-                    padding: 8px 12px;
-                    text-align: left;
-                }
+                .q-description td { border: 1px solid var(--amy-border); padding: 8px 12px; text-align: left; }
                 .q-description pre {
-                    background: rgba(0, 0, 0, 0.25);
+                    background: var(--amy-subtle);
                     border: 1px solid var(--amy-border);
                     padding: 14px;
-                    border-radius: 8px;
+                    border-radius: var(--amy-radius);
                     overflow-x: auto;
                     margin: 16px 0;
-                    font-family: var(--vscode-editor-font-family, monospace);
                     font-size: 12.5px;
-                    line-height: 1.5;
+                    line-height: 1.55;
                 }
                 .q-description code {
-                    font-family: var(--vscode-editor-font-family, monospace);
-                    background: rgba(128, 128, 128, 0.15);
+                    background: var(--amy-subtle);
                     padding: 2px 6px;
                     border-radius: 4px;
                     font-size: 12px;
                 }
+                .error-view {
+                    display: none;
+                    text-align: center;
+                    margin: 40px auto 0;
+                    padding: 24px;
+                    max-width: 420px;
+                }
+                .error-view h2 {
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: var(--amy-danger-text);
+                    background: var(--amy-danger-soft);
+                    border-radius: var(--amy-radius);
+                    padding: 14px 16px;
+                    margin: 0;
+                }
 
-                /* SRS VIEW */
+                /* ═══ SRS DOCUMENT ═══ */
                 #src-view {
                     flex: 1;
                     display: none;
                     overflow: hidden;
-                    background: var(--vscode-editor-background);
+                    background: var(--amy-bg);
                     position: relative;
                     user-select: none;
                     -webkit-user-select: none;
@@ -885,339 +866,373 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 8px 14px;
-                    background: var(--amy-bg-card);
+                    flex-wrap: wrap;
+                    padding: 8px 12px;
+                    background: var(--amy-surface);
                     border-bottom: 1px solid var(--amy-border);
                     position: relative;
                     z-index: 70;
-                    gap: 12px;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+                    gap: 8px;
                 }
-                .srs-toolbar-group {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                }
+                .srs-toolbar-group { display: flex; align-items: center; gap: 6px; }
                 .srs-btn {
-                    background: rgba(128, 128, 128, 0.1);
-                    color: var(--vscode-foreground);
+                    background: transparent;
+                    color: var(--amy-fg);
                     border: 1px solid var(--amy-border);
-                    border-radius: 6px;
-                    padding: 2px 8px;
+                    border-radius: 8px;
                     cursor: pointer;
-                    font-size: 12px;
-                    font-weight: 600;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    min-width: 28px;
+                    width: 28px;
                     height: 28px;
+                    padding: 0;
                     transition: all 0.15s ease;
                 }
-                .srs-btn:hover {
-                    background: var(--amy-card-hover);
-                    border-color: var(--vscode-focusBorder, var(--amy-primary));
-                }
+                .srs-btn:hover { background: var(--amy-primary-soft); border-color: var(--amy-primary); color: var(--amy-primary-text); }
                 .srs-zoom-val {
-                    font-size: 11.5px;
-                    font-weight: 700;
+                    font-size: 12px;
+                    font-weight: 600;
                     min-width: 44px;
                     text-align: center;
-                    color: var(--vscode-foreground);
-                    font-family: var(--vscode-editor-font-family, monospace);
+                    font-variant-numeric: tabular-nums;
                 }
                 .srs-search-input {
-                    background: var(--vscode-input-background, rgba(0,0,0,0.1));
-                    color: var(--vscode-input-foreground, var(--vscode-foreground));
+                    background: var(--vscode-input-background, var(--amy-bg));
+                    color: var(--vscode-input-foreground, var(--amy-fg));
                     border: 1px solid var(--vscode-input-border, var(--amy-border));
-                    border-radius: 6px;
+                    border-radius: 8px;
                     padding: 4px 10px;
                     font-size: 12px;
                     height: 28px;
-                    width: 140px;
+                    width: 150px;
                     outline: none;
                     transition: border-color 0.15s;
                 }
-                .srs-search-input:focus {
-                    border-color: var(--vscode-focusBorder, var(--amy-primary));
-                }
+                .srs-search-input:focus { border-color: var(--amy-primary); }
                 .srs-search-results {
                     font-size: 11px;
-                    color: var(--vscode-descriptionForeground);
+                    color: var(--amy-muted);
                     min-width: 60px;
                     text-align: center;
+                    font-variant-numeric: tabular-nums;
                 }
 
-                /* MODERN ACTION BAR */
-                .action-bar {
-                    position: absolute;
-                    bottom: 0;
-                    left: 0;
-                    right: 0;
-                    height: 70px;
+                /* ═══ HEADER (approach A) ═══ */
+                .brand-mark {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: var(--amy-primary-soft);
                     display: flex;
                     align-items: center;
-                    justify-content: space-between;
+                    justify-content: center;
+                    flex-shrink: 0;
+                    overflow: hidden;
+                }
+                .brand-mark .logo { height: 18px; max-width: 24px; object-fit: contain; }
+                .topbar-titles { min-width: 0; }
+                .topbar-title {
+                    font-size: 14px;
+                    font-weight: 600;
+                    line-height: 1.25;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    text-transform: capitalize;
+                }
+                .topbar-sub {
+                    font-size: 11px;
+                    color: var(--amy-muted);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .avatar-btn {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 50%;
+                    border: 1px solid var(--amy-border);
+                    background: var(--amy-subtle);
+                    color: var(--amy-fg);
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: border-color 0.15s ease, background 0.15s ease;
+                }
+                .avatar-btn:hover { border-color: var(--amy-primary); background: var(--amy-primary-soft); }
+                .tooltip-title-gap { margin-top: 14px; }
+
+                .status-strip {
+                    display: flex;
+                    align-items: center;
                     gap: 12px;
-                    padding: 9px 14px;
-                    background: var(--amy-bg-card);
+                    padding: 6px 14px;
+                    background: var(--amy-bg);
+                    border-bottom: 1px solid var(--amy-border);
+                    font-size: 11.5px;
+                    color: var(--amy-muted);
+                    flex-shrink: 0;
+                }
+                .status-save { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+                .status-save .ui-icon { color: var(--amy-muted); }
+                .status-save.saved .ui-icon { color: var(--amy-success-text); }
+                .status-check { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+                .mini-track { width: 64px; height: 5px; border-radius: 999px; background: var(--amy-subtle); overflow: hidden; display: inline-block; }
+                .mini-fill { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--amy-primary); transition: width 0.4s var(--amy-ease); }
+                .mini-fill.state-pass { background: var(--amy-success); }
+                .mini-fill.state-partial { background: var(--amy-warning); }
+                .mini-fill.state-fail { background: var(--amy-danger); }
+                .status-check-val { color: var(--amy-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+                .tab-badge-result.state-pass { background: var(--amy-success-soft); color: var(--amy-success-text); }
+                .tab-badge-result.state-partial { background: var(--amy-warning-soft); color: var(--amy-warning-text); }
+                .tab-badge-result.state-fail { background: var(--amy-danger-soft); color: var(--amy-danger-text); }
+
+                /* ═══ QUESTION META + HOW TO COMPLETE ═══ */
+                .q-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+                .q-meta:empty { display: none; }
+                .q-meta-chip {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 3px 10px;
+                    border-radius: 999px;
+                    background: var(--amy-subtle);
+                    color: var(--amy-muted);
+                    font-size: 11.5px;
+                    font-weight: 500;
+                }
+                .q-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+                .help-btn {
+                    height: 28px;
+                    padding: 0 9px;
+                    border-radius: 999px;
+                    border: 1px solid var(--amy-border);
+                    background: var(--amy-bg);
+                    color: var(--amy-muted);
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    cursor: help;
+                    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+                }
+                .help-btn:hover, .howto-container:focus-within .help-btn {
+                    border-color: var(--amy-primary);
+                    color: var(--amy-primary-text);
+                    background: var(--amy-primary-soft);
+                }
+                .help-btn.complete { color: var(--amy-primary-text); border-color: var(--amy-primary); }
+                .help-count { font-variant-numeric: tabular-nums; }
+                .howto-popover { min-width: 260px; }
+                .howto-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+                .howto-step {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    font-size: 12.5px;
+                    color: var(--amy-muted);
+                }
+                .howto-dot {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 50%;
+                    border: 1.5px solid var(--amy-border);
+                    flex-shrink: 0;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 9px;
+                    color: var(--amy-on-primary);
+                }
+                .howto-step.current { color: var(--amy-fg); font-weight: 500; }
+                .howto-step.current .howto-dot { border-color: var(--amy-primary); box-shadow: inset 0 0 0 3px var(--amy-primary-soft); }
+                .howto-step.done { color: var(--amy-fg); }
+                .howto-step.done .howto-dot { background: var(--amy-primary); border-color: var(--amy-primary); }
+                .howto-step.done .howto-dot::after { content: '✓'; }
+
+                /* ═══ ACTION BAR ═══
+                   Check verify = the one filled primary button. Save / Pull = small icon buttons
+                   (work auto-saves). Final submit = outline, and asks for confirmation. */
+                .action-bar {
+                    flex-shrink: 0;
+                    display: grid;
+                    grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr);
+                    align-items: center;
+                    gap: 8px;
+                    padding: 10px 12px;
+                    background: var(--amy-surface);
                     border-top: 1px solid var(--amy-border);
-                    box-shadow: 0 -2px 12px rgba(0,0,0,0.07);
                     z-index: 50;
                 }
-                .action-bar-left {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    flex: 1;
-                }
-                .action-bar-right {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    flex: 1;
-                    justify-content: flex-end;
-                }
-
-                .btn-action {
-                    flex: 1;
-                    height: 52px;
-                    padding: 0 14px;
-                    border-radius: 9px;
-                    border: 1px solid var(--amy-border);
-                    background: var(--vscode-editor-background, rgba(128, 128, 128, 0.08));
-                    color: var(--vscode-foreground);
-                    font-size: 13.5px;
-                    font-weight: 700;
-                    cursor: pointer;
-                    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+                .btn-icon, .btn-verify, .btn-submit, .btn-ghost, .btn-confirm {
+                    height: 42px;
+                    border-radius: var(--amy-radius);
                     display: inline-flex;
-                    flex-direction: column;
                     align-items: center;
                     justify-content: center;
-                    gap: 3px;
-                    user-select: none;
-                    text-decoration: none;
-                    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
-                    letter-spacing: 0.15px;
-                }
-                body.vscode-dark .btn-action,
-                body.vscode-high-contrast .btn-action {
-                    background: rgba(255, 255, 255, 0.04);
-                    border-color: rgba(255, 255, 255, 0.1);
-                }
-                .btn-action:hover:not(:disabled) {
-                    background: var(--amy-card-hover, rgba(128, 128, 128, 0.14));
-                    border-color: var(--vscode-focusBorder, var(--amy-primary));
-                    transform: translateY(-1.5px);
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-                }
-                .btn-action:active:not(:disabled) {
-                    transform: translateY(0);
-                }
-                .btn-action:disabled {
-                    opacity: 0.5;
-                    cursor: not-allowed;
-                    transform: none !important;
-                    box-shadow: none !important;
-                }
-
-                .btn-action .btn-inner-row {
-                    display: inline-flex;
-                    align-items: center;
                     gap: 7px;
-                    font-size: 13.5px;
-                    font-weight: 700;
+                    font-size: 13px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+                    min-width: 0;
                 }
-                .btn-action .ui-icon {
-                    display: inline-flex;
+                .btn-icon {
+                    padding: 0 12px;
+                    background: var(--amy-bg);
+                    color: var(--amy-fg);
+                    border: 1px solid var(--amy-border);
+                }
+                .btn-icon:hover:not(:disabled) { border-color: var(--amy-primary); color: var(--amy-primary-text); background: var(--amy-primary-soft); }
+                .btn-icon:has(.btn-spinner[style*="block"]) .ui-icon { display: none; }
+                .btn-verify {
+                    padding: 0 14px;
+                    background: var(--amy-primary);
+                    color: var(--amy-on-primary);
+                    border: none;
+                    box-shadow: 0 4px 12px var(--amy-primary-glow);
+                }
+                .btn-verify:hover:not(:disabled) { background: var(--amy-primary-hover); transform: translateY(-1px); }
+                .btn-submit {
+                    padding: 0 14px;
+                    background: transparent;
+                    color: var(--amy-primary-text);
+                    border: 1.5px solid var(--amy-primary);
+                }
+                .btn-submit:hover:not(:disabled) { background: var(--amy-primary-soft); }
+                .btn-submit:has(.btn-spinner[style*="block"]) .ui-icon { display: none; }
+                .btn-icon:disabled, .btn-verify:disabled, .btn-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+                .sr-only {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    overflow: hidden;
+                    clip: rect(0 0 0 0);
+                    white-space: nowrap;
+                }
+
+                /* ═══ SUBMIT CONFIRMATION ═══ */
+                .confirm-overlay {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 10001;
+                    display: none;
                     align-items: center;
                     justify-content: center;
+                    padding: 20px;
+                    background: var(--amy-scrim);
+                    backdrop-filter: blur(3px);
                 }
-                .btn-action .ui-icon svg {
-                    width: 15px;
-                    height: 15px;
+                .confirm-overlay.visible { display: flex; }
+                .confirm-card {
+                    width: 100%;
+                    max-width: 360px;
+                    background: var(--amy-surface);
+                    border: 1px solid var(--amy-border);
+                    border-radius: var(--amy-radius-lg);
+                    box-shadow: var(--amy-shadow-lg);
+                    padding: 24px 22px 20px;
+                    text-align: center;
+                    animation: modalFadeIn 0.25s var(--amy-ease);
                 }
-                .btn-verify .ui-icon svg {
-                    width: 14px;
-                    height: 14px;
+                .confirm-icon {
+                    width: 44px;
+                    height: 44px;
+                    margin: 0 auto 12px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
                 }
+                .confirm-icon.warn { background: var(--amy-warning-soft); color: var(--amy-warning-text); }
+                .confirm-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+                .confirm-text { font-size: 12.5px; color: var(--amy-muted); line-height: 1.55; margin-bottom: 18px; }
+                .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+                .btn-ghost { background: transparent; color: var(--amy-fg); border: 1px solid var(--amy-border); }
+                .btn-ghost:hover { background: var(--amy-subtle); }
+                .btn-confirm { background: var(--amy-primary); color: var(--amy-on-primary); border: none; }
+                .btn-confirm:hover { background: var(--amy-primary-hover); }
 
-                /* Save Button (Warm Amber) */
-                .btn-save {
-                    background: #d97706 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #b45309 !important;
-                    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28) !important;
-                }
-                .btn-save:hover:not(:disabled) {
-                    background: #b45309 !important;
-                    border-color: #92400e !important;
-                    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.38) !important;
-                }
-                .btn-save .save-time {
-                    color: rgba(255, 255, 255, 0.85);
-                }
-
-                /* Pull Button (Royal Indigo) */
-                .btn-pull {
-                    background: #4f46e5 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #4338ca !important;
-                    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28) !important;
-                }
-                .btn-pull:hover:not(:disabled) {
-                    background: #4338ca !important;
-                    border-color: #3730a3 !important;
-                    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.38) !important;
-                }
-                .btn-pull .save-time {
-                    color: rgba(255, 255, 255, 0.85);
-                }
-
-                /* Primary Verification Button (IDE Blue) */
-                .btn-verify {
-                    background: #0284c7 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #0369a1 !important;
-                    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28) !important;
-                }
-                .btn-verify:hover:not(:disabled) {
-                    background: #0369a1 !important;
-                    border-color: #075985 !important;
-                    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.38) !important;
-                }
-                .btn-verify .save-time {
-                    color: rgba(255, 255, 255, 0.85);
-                }
-
-                /* Final Submit Button (Emerald Green) */
-                .btn-submit {
-                    background: #059669 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #047857 !important;
-                    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28) !important;
-                }
-                .btn-submit:hover:not(:disabled) {
-                    background: #047857 !important;
-                    border-color: #065f46 !important;
-                    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.38) !important;
-                }
-                .btn-submit .save-time {
-                    color: rgba(255, 255, 255, 0.85);
-                }
-
-                .save-time {
-                    font-size: 11px;
-                    opacity: 0.88;
-                    font-weight: 500;
-                    margin-top: 0px;
-                    letter-spacing: 0.1px;
-                }
-
-                /* STATUS NOTIFICATIONS (Floating Toast - Top Right corner) */
-                #status-bar,
-                .status-msg {
+                /* ═══ TOAST ═══ */
+                #status-bar, .status-msg {
                     position: fixed !important;
-                    top: 54px !important;
-                    right: 18px !important;
+                    top: 56px !important;
+                    right: 14px !important;
                     left: auto !important;
-                    bottom: auto !important;
-                    transform: none !important;
-                    z-index: 999999 !important;
+                    z-index: 9000 !important;
                     font-size: 12px !important;
-                    font-weight: 600 !important;
-                    letter-spacing: 0.2px !important;
-                    padding: 8px 16px !important;
-                    border-radius: 9999px !important;
-                    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2) !important;
-                    max-width: 320px !important;
-                    white-space: nowrap !important;
-                    text-align: center !important;
-                    pointer-events: auto !important;
+                    font-weight: 500 !important;
+                    padding: 9px 12px 9px 14px !important;
+                    border-radius: var(--amy-radius) !important;
+                    box-shadow: var(--amy-shadow) !important;
+                    max-width: calc(100% - 28px) !important;
+                    background: var(--amy-surface) !important;
+                    color: var(--amy-fg) !important;
+                    border: 1px solid var(--amy-border) !important;
+                    border-left: 4px solid var(--amy-primary) !important;
                     cursor: pointer !important;
                     line-height: 1.4 !important;
                     display: none;
                     align-items: center;
-                    gap: 8px;
-                    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+                    gap: 10px;
                 }
                 #status-bar.show {
                     display: inline-flex !important;
-                    animation: toastSlideRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+                    animation: toastSlideIn 0.25s var(--amy-ease) !important;
                 }
-                @keyframes toastSlideRight {
-                    from {
-                        transform: translateX(20px);
-                        opacity: 0;
-                    }
-                    to {
-                        transform: translateX(0);
-                        opacity: 1;
-                    }
+                @keyframes toastSlideIn {
+                    from { transform: translateX(16px); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
                 }
-                #status-bar.status-msg.success,
-                .status-msg.success {
-                    background: #059669 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #10b981 !important;
-                }
-                #status-bar.status-msg.error,
-                .status-msg.error {
-                    background: #dc2626 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #ef4444 !important;
-                }
-                #status-bar.status-msg.info,
-                .status-msg.info {
-                    background: #0284c7 !important;
-                    color: #ffffff !important;
-                    border: 1px solid #38bdf8 !important;
-                }
+                #status-bar.success { border-left-color: var(--amy-success) !important; }
+                #status-bar.error { border-left-color: var(--amy-danger) !important; }
+                #status-bar.info { border-left-color: var(--amy-primary) !important; }
                 .status-close-btn {
-                    font-size: 14px;
-                    font-weight: 700;
-                    opacity: 0.8;
-                    margin-left: 6px;
+                    font-size: 15px;
+                    opacity: 0.55;
                     line-height: 1;
                     cursor: pointer;
                     display: inline-flex;
-                    align-items: center;
                 }
-                .status-close-btn:hover {
-                    opacity: 1;
-                }
+                .status-close-btn:hover { opacity: 1; }
 
-                /* SPINNERS & LOADERS */
+                /* ═══ LOADERS ═══ */
                 .loader-container {
                     display: flex;
                     flex-direction: column;
                     align-items: center;
                     justify-content: center;
                     height: 100%;
-                    color: var(--vscode-descriptionForeground);
+                    color: var(--amy-muted);
+                    gap: 14px;
                 }
                 .spinner {
-                    border: 3px solid var(--amy-border);
-                    width: 32px;
-                    height: 32px;
+                    border: 3px solid var(--amy-primary-soft);
+                    width: 30px;
+                    height: 30px;
                     border-radius: 50%;
-                    border-left-color: var(--amy-primary);
+                    border-top-color: var(--amy-primary);
                     animation: amySpin 0.9s linear infinite;
-                    margin-bottom: 14px;
                 }
                 .btn-spinner {
-                    width: 14px;
-                    height: 14px;
-                    border: 2px solid rgba(255, 255, 255, 0.35);
+                    width: 13px;
+                    height: 13px;
+                    border: 2px solid currentColor;
+                    border-right-color: transparent;
                     border-radius: 50%;
-                    border-top-color: #ffffff;
                     animation: amySpin 0.8s linear infinite;
                     display: none;
                 }
-                @keyframes amySpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-
-                /* Project initialisation popup loader */
                 #init-overlay {
                     position: fixed;
                     inset: 0;
@@ -1226,209 +1241,140 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     align-items: center;
                     justify-content: center;
                     padding: 16px;
-                    background: rgba(0, 0, 0, 0.45);
-                    backdrop-filter: blur(2px);
+                    background: var(--amy-scrim);
+                    backdrop-filter: blur(3px);
                 }
                 #init-overlay.visible { display: flex; }
-                #init-overlay .init-card {
+                #init-overlay .init-card, .verify-modal {
                     display: flex;
                     flex-direction: column;
                     align-items: center;
-                    gap: 6px;
-                    min-width: 220px;
-                    max-width: 320px;
-                    padding: 24px 20px;
-                    border-radius: 10px;
+                    gap: 8px;
+                    padding: 28px 24px;
+                    border-radius: var(--amy-radius-lg);
                     text-align: center;
-                    background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+                    background: var(--amy-surface);
                     border: 1px solid var(--amy-border);
-                    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-                    color: var(--vscode-editor-foreground);
+                    box-shadow: var(--amy-shadow-lg);
+                    animation: modalFadeIn 0.3s var(--amy-ease);
                 }
-                #init-overlay .init-title { font-weight: 600; font-size: 14px; }
-                #init-overlay .init-sub { font-size: 12px; color: var(--vscode-descriptionForeground); }
+                #init-overlay .init-card { min-width: 240px; max-width: 320px; }
+                #init-overlay .init-title { font-weight: 600; font-size: 14px; margin-top: 6px; }
+                #init-overlay .init-sub { font-size: 12px; color: var(--amy-muted); }
 
-                /* VERIFICATION TERMINAL OVERLAY */
+                /* ═══ VERIFY PROGRESS ═══ */
                 .verify-overlay {
                     position: fixed;
                     inset: 0;
-                    background: rgba(0, 0, 0, 0.6);
-                    backdrop-filter: blur(4px);
+                    background: var(--amy-scrim);
+                    backdrop-filter: blur(3px);
                     z-index: 9999;
                     display: none;
-                    flex-direction: column;
                     align-items: center;
                     justify-content: center;
                     padding: 20px;
                 }
-                .verify-modal {
-                    background: var(--vscode-editorWidget-background, #ffffff);
-                    color: var(--vscode-foreground, #0f172a);
-                    padding: 36px 32px 30px 32px;
-                    border-radius: 16px;
-                    border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
-                    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+                .verify-modal { width: 100%; max-width: 360px; gap: 4px; }
+                .verify-title { font-size: 15px; font-weight: 600; margin-top: 10px; }
+                .verify-sub { font-size: 12px; color: var(--amy-muted); margin-bottom: 14px; }
+                .verify-steps {
+                    list-style: none;
+                    padding: 0;
+                    margin: 0;
+                    width: 100%;
                     display: flex;
                     flex-direction: column;
+                    gap: 6px;
+                    text-align: left;
+                }
+                .verify-step {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 9px 12px;
+                    border-radius: var(--amy-radius);
+                    font-size: 12.5px;
+                    color: var(--amy-muted);
+                    background: var(--amy-subtle);
+                    transition: all 0.2s ease;
+                }
+                .verify-step .step-dot {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 50%;
+                    border: 2px solid var(--amy-border);
+                    flex-shrink: 0;
+                    display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    width: 100%;
-                    max-width: 560px;
-                    min-height: 350px;
-                    animation: modalFadeIn 0.3s ease-out;
+                    font-size: 10px;
+                    color: var(--amy-on-primary);
                 }
-                body.vscode-dark .verify-modal,
-                body.vscode-high-contrast .verify-modal {
-                    background: #111827;
-                    border-color: rgba(255, 255, 255, 0.15);
-                }
-                .verify-terminal {
-                    background: #090d16;
-                    border: 1px solid rgba(255, 255, 255, 0.12);
-                    border-radius: 12px;
-                    padding: 24px;
-                    width: 100%;
-                    height: 230px;
-                    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
-                    display: flex;
-                    flex-direction: column;
-                    gap: 12px;
-                    font-family: var(--vscode-editor-font-family, Consolas, monospace);
-                    font-size: 13px;
-                    line-height: 1.6;
-                    color: #60a5fa;
-                    margin-bottom: 22px;
-                    position: relative;
-                    overflow: hidden;
-                }
-                .verify-term-line { display: none; }
-                .verify-term-line.active { display: block; animation: modalFadeIn 0.25s ease-out forwards; }
-                .verify-term-line.current { color: #93c5fd; text-shadow: 0 0 8px rgba(147, 197, 253, 0.6); font-weight: 600; position: relative; }
-                .verify-spinner {
-                    display: inline-block;
-                    width: 12px;
-                    height: 12px;
-                    border: 2px solid rgba(147, 197, 253, 0.3);
-                    border-radius: 50%;
-                    border-top-color: #93c5fd;
+                .verify-step.current { color: var(--amy-fg); font-weight: 600; background: var(--amy-primary-soft); }
+                .verify-step.current .step-dot {
+                    border-color: var(--amy-primary);
+                    border-right-color: transparent;
                     animation: amySpin 0.8s linear infinite;
-                    margin-left: 8px;
-                    vertical-align: middle;
                 }
-                .verify-text {
-                    font-size: 15px;
-                    color: var(--vscode-foreground, #0f172a);
-                    font-weight: 700;
-                    text-align: center;
-                }
+                .verify-step.done { color: var(--amy-fg); }
+                .verify-step.done .step-dot { background: var(--amy-success); border-color: var(--amy-success); }
+                .verify-step.done .step-dot::after { content: '✓'; }
 
-                /* ── RESULTS MODAL (HIGH VISIBILITY & USER-CRAFTED DESIGN) ── */
+                /* ═══ RESULTS ═══ */
                 .result-overlay {
                     position: fixed;
                     inset: 0;
-                    background: rgba(0, 0, 0, 0.75);
-                    backdrop-filter: blur(6px);
-                    -webkit-backdrop-filter: blur(6px);
+                    background: var(--amy-scrim);
+                    backdrop-filter: blur(4px);
+                    -webkit-backdrop-filter: blur(4px);
                     z-index: 10000;
                     display: none;
                     align-items: flex-start;
                     justify-content: center;
                     overflow-y: auto;
-                    padding: 30px 16px;
+                    padding: 24px 14px;
                 }
                 .result-modal {
                     margin: auto;
-                    background: #ffffff;
-                    color: #0f172a;
-                    border: 1px solid #cbd5e1;
+                    background: var(--amy-surface);
+                    color: var(--amy-fg);
+                    border: 1px solid var(--amy-border);
                     width: 100%;
-                    max-width: 880px;
-                    border-radius: 16px;
-                    position: relative;
+                    max-width: 760px;
+                    border-radius: var(--amy-radius-lg);
                     display: flex;
                     flex-direction: column;
-                    animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-                    padding: 24px 28px;
-                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
-                }
-                body.vscode-dark .result-modal,
-                body.vscode-high-contrast .result-modal {
-                    background: #0f172a;
-                    color: #f8fafc;
-                    border-color: rgba(255, 255, 255, 0.14);
-                    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+                    animation: modalFadeIn 0.3s var(--amy-ease);
+                    padding: 22px 24px;
+                    box-shadow: var(--amy-shadow-lg);
                 }
                 .result-modal-header {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    gap: 16px;
-                    padding-bottom: 16px;
+                    gap: 14px;
                     margin-bottom: 16px;
-                    border-bottom: 1px solid #e2e8f0;
-                    width: 100%;
-                    box-sizing: border-box;
                 }
-                body.vscode-dark .result-modal-header,
-                body.vscode-high-contrast .result-modal-header {
-                    border-bottom-color: rgba(255, 255, 255, 0.1);
-                }
-                .result-modal-title-group {
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    min-width: 0;
-                }
+                .result-modal-title-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
                 .result-modal-icon-badge {
-                    width: 38px;
-                    height: 38px;
-                    border-radius: 10px;
-                    background: rgba(37, 99, 235, 0.1);
-                    color: #2563eb;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 12px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     flex-shrink: 0;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
                 }
-                body.vscode-dark .result-modal-icon-badge,
-                body.vscode-high-contrast .result-modal-icon-badge {
-                    background: rgba(56, 189, 248, 0.15);
-                    color: #38bdf8;
-                }
-                .result-modal-title-text {
-                    display: flex;
-                    flex-direction: column;
-                    min-width: 0;
-                }
-                .result-modal-title {
-                    font-size: 16.5px;
-                    font-weight: 700;
-                    color: #0f172a;
-                    line-height: 1.25;
-                    letter-spacing: -0.01em;
-                }
-                body.vscode-dark .result-modal-title,
-                body.vscode-high-contrast .result-modal-title {
-                    color: #f8fafc;
-                }
-                .result-modal-subtitle {
-                    font-size: 11.5px;
-                    font-weight: 500;
-                    color: #64748b;
-                    margin-top: 2px;
-                }
-                body.vscode-dark .result-modal-subtitle,
-                body.vscode-high-contrast .result-modal-subtitle {
-                    color: #94a3b8;
-                }
-                .result-modal-header-actions {
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    flex-shrink: 0;
-                }
+                .result-modal-icon-badge.state-pass { background: var(--amy-success-soft); color: var(--amy-success-text); }
+                .result-modal-icon-badge.state-partial { background: var(--amy-warning-soft); color: var(--amy-warning-text); }
+                .result-modal-icon-badge.state-fail { background: var(--amy-danger-soft); color: var(--amy-danger-text); }
+                .result-modal-title-text { display: flex; flex-direction: column; min-width: 0; }
+                .result-modal-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+                .result-modal-subtitle { font-size: 12px; color: var(--amy-muted); margin-top: 2px; }
+                .result-modal-header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
                 .result-close {
-                    position: static !important;
                     cursor: pointer;
                     width: 32px;
                     height: 32px;
@@ -1436,494 +1382,211 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    background: #f1f5f9;
-                    color: #475569;
-                    border: 1px solid #e2e8f0;
+                    background: transparent;
+                    color: var(--amy-muted);
+                    border: 1px solid var(--amy-border);
                     transition: all 0.15s ease;
                     flex-shrink: 0;
-                    padding: 0;
-                    outline: none;
                 }
-                .result-close:hover {
-                    background: #fee2e2;
-                    color: #dc2626;
-                    border-color: #fca5a5;
-                    transform: scale(1.05);
-                }
-                body.vscode-dark .result-close,
-                body.vscode-high-contrast .result-close {
-                    background: rgba(255, 255, 255, 0.08);
-                    color: #94a3b8;
-                    border-color: rgba(255, 255, 255, 0.1);
-                }
-                body.vscode-dark .result-close:hover,
-                body.vscode-high-contrast .result-close:hover {
-                    background: rgba(239, 68, 68, 0.2);
-                    color: #f87171;
-                    border-color: rgba(239, 68, 68, 0.4);
-                }
-                .result-header {
-                    background: #f8fafc;
-                    border: 1px solid #e2e8f0;
-                    border-radius: 10px;
-                    padding: 10px 16px;
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    color: #0f172a;
-                    font-weight: 700;
-                    margin-bottom: 12px;
-                    font-size: 13.5px;
-                }
-                body.vscode-dark .result-header,
-                body.vscode-high-contrast .result-header {
-                    background: #1e293b;
-                    border-color: rgba(255, 255, 255, 0.1);
-                    color: #f8fafc;
-                }
-                .result-section-label {
-                    font-size: 14.5px;
-                    font-weight: 700;
-                    color: #1e293b;
-                    margin-bottom: 14px;
-                    text-align: left;
-                    width: 100%;
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                }
-                body.vscode-dark .result-section-label,
-                body.vscode-high-contrast .result-section-label {
-                    color: #cbd5e1;
-                }
-                .result-cards {
-                    display: grid;
-                    grid-template-columns: repeat(4, 1fr);
-                    gap: 14px;
-                    margin-bottom: 22px;
-                    width: 100%;
-                    box-sizing: border-box;
-                }
-                .result-card {
-                    border-radius: 12px;
-                    padding: 14px 16px;
-                    text-align: left;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 6px;
-                    background: #ffffff;
-                    border: 1px solid #e2e8f0;
-                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-                    position: relative;
-                    overflow: hidden;
-                    transition: border-color 0.15s ease, transform 0.15s ease;
-                }
-                .result-card::before {
-                    content: "";
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    height: 3.5px;
-                }
-                .result-card.total::before { background: #64748b; }
-                .result-card.passed::before { background: #16a34a; }
-                .result-card.failed::before { background: #dc2626; }
-                .result-card.score::before { background: #0284c7; }
+                .result-close:hover { background: var(--amy-danger-soft); color: var(--amy-danger-text); border-color: var(--amy-danger); }
 
-                .result-card.total { background: #f8fafc; border-color: #e2e8f0; }
-                .result-card.passed { background: #f0fdf4; border-color: #bbf7d0; }
-                .result-card.failed { background: #fef2f2; border-color: #fecdd3; }
-                .result-card.score { background: #f0f9ff; border-color: #bae6fd; }
-
-                body.vscode-dark .result-card,
-                body.vscode-high-contrast .result-card {
-                    box-shadow: none;
-                }
-                body.vscode-dark .result-card.total,
-                body.vscode-high-contrast .result-card.total {
-                    background: rgba(100, 116, 139, 0.1);
-                    border-color: rgba(100, 116, 139, 0.25);
-                }
-                body.vscode-dark .result-card.passed,
-                body.vscode-high-contrast .result-card.passed {
-                    background: rgba(22, 163, 74, 0.1);
-                    border-color: rgba(74, 222, 128, 0.25);
-                }
-                body.vscode-dark .result-card.failed,
-                body.vscode-high-contrast .result-card.failed {
-                    background: rgba(220, 38, 38, 0.1);
-                    border-color: rgba(248, 113, 113, 0.25);
-                }
-                body.vscode-dark .result-card.score,
-                body.vscode-high-contrast .result-card.score {
-                    background: rgba(2, 132, 199, 0.1);
-                    border-color: rgba(56, 189, 248, 0.25);
-                }
-                .result-card:hover {
-                    transform: translateY(-1px);
-                }
-                .result-card-label {
-                    font-size: 11px;
-                    font-weight: 700;
-                    text-transform: uppercase;
-                    letter-spacing: 0.08em;
-                }
-                .result-card.total .result-card-label { color: #475569; }
-                .result-card.passed .result-card-label { color: #15803d; }
-                .result-card.failed .result-card-label { color: #b91c1c; }
-                .result-card.score .result-card-label { color: #0369a1; }
-
-                body.vscode-dark .result-card.total .result-card-label { color: #94a3b8; }
-                body.vscode-dark .result-card.passed .result-card-label { color: #86efac; }
-                body.vscode-dark .result-card.failed .result-card-label { color: #fca5a5; }
-                body.vscode-dark .result-card.score .result-card-label { color: #7dd3fc; }
-
-                .result-card-val {
-                    font-size: 26px;
-                    font-weight: 800;
-                    font-family: var(--vscode-editor-font-family, Consolas, monospace);
-                    line-height: 1.1;
-                    font-variant-numeric: tabular-nums;
-                }
-                .result-card.total .result-card-val {
-                    color: #0f172a;
-                }
-                body.vscode-dark .result-card.total .result-card-val,
-                body.vscode-high-contrast .result-card.total .result-card-val {
-                    color: #f8fafc;
-                }
-
-                .result-card.passed .result-card-val {
-                    color: #16a34a;
-                }
-                body.vscode-dark .result-card.passed .result-card-val,
-                body.vscode-high-contrast .result-card.passed .result-card-val {
-                    color: #4ade80;
-                }
-
-                .result-card.failed .result-card-val {
-                    color: #dc2626;
-                }
-                body.vscode-dark .result-card.failed .result-card-val,
-                body.vscode-high-contrast .result-card.failed .result-card-val {
-                    color: #f87171;
-                }
-
-                .result-card.score .result-card-val {
-                    color: #0284c7;
-                }
-                body.vscode-dark .result-card.score .result-card-val,
-                body.vscode-high-contrast .result-card.score .result-card-val {
-                    color: #38bdf8;
-                }
-
-                /* Test Progress Bar */
-                .res-progress-wrap {
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    margin-bottom: 8px;
-                    width: 100%;
-                }
                 .res-progress-tag {
                     font-size: 12px;
-                    font-weight: 700;
+                    font-weight: 600;
                     padding: 4px 12px;
-                    border-radius: 9999px;
-                    background: rgba(16, 185, 129, 0.1);
-                    color: #15803d;
-                    border: 1px solid rgba(16, 185, 129, 0.25);
-                    font-family: var(--vscode-editor-font-family, Consolas, monospace);
-                    letter-spacing: 0.02em;
+                    border-radius: 999px;
                     white-space: nowrap;
-                    display: inline-flex;
-                    align-items: center;
-                    line-height: 1.3;
+                    font-variant-numeric: tabular-nums;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
                 }
-                body.vscode-dark .res-progress-tag,
-                body.vscode-high-contrast .res-progress-tag {
-                    background: rgba(16, 185, 129, 0.15);
-                    color: #4ade80;
-                    border-color: rgba(16, 185, 129, 0.35);
-                }
+                .res-progress-tag.state-pass { background: var(--amy-success-soft); color: var(--amy-success-text); }
+                .res-progress-tag.state-partial { background: var(--amy-warning-soft); color: var(--amy-warning-text); }
+                .res-progress-tag.state-fail { background: var(--amy-danger-soft); color: var(--amy-danger-text); }
                 .res-progress-track {
                     width: 100%;
-                    height: 6px;
-                    border-radius: 9999px;
-                    background: #e2e8f0;
+                    height: 8px;
+                    border-radius: 999px;
+                    background: var(--amy-subtle);
                     overflow: hidden;
-                    margin-bottom: 18px;
-                    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-                }
-                body.vscode-dark .res-progress-track,
-                body.vscode-high-contrast .res-progress-track {
-                    background: rgba(255, 255, 255, 0.1);
+                    margin-bottom: 16px;
                 }
                 .res-progress-fill {
                     height: 100%;
-                    background: #16a34a;
-                    border-radius: 9999px;
-                    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+                    border-radius: 999px;
+                    background: var(--amy-primary);
+                    transition: width 0.5s var(--amy-ease);
                 }
+                .res-progress-fill.state-pass { background: var(--amy-success); }
+                .res-progress-fill.state-partial { background: var(--amy-warning); }
+                .res-progress-fill.state-fail { background: var(--amy-danger); }
 
-                /* SUB-TITLES & TECH BADGES */
-                .sub-result-title {
-                    margin: 18px 0 10px 0;
-                    font-size: 13.5px;
+                .result-cards {
+                    display: grid;
+                    grid-template-columns: repeat(4, 1fr);
+                    gap: 10px;
+                    margin-bottom: 20px;
+                }
+                .result-card {
+                    border-radius: var(--amy-radius);
+                    padding: 12px 14px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                    background: var(--amy-bg);
+                    border: 1px solid var(--amy-border);
+                    min-width: 0;
+                }
+                .result-card-label {
+                    font-size: 11px;
+                    font-weight: 500;
+                    color: var(--amy-muted);
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .result-card-label::before {
+                    content: '';
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 50%;
+                    background: var(--amy-muted);
+                }
+                .result-card.passed .result-card-label::before { background: var(--amy-success); }
+                .result-card.failed .result-card-label::before { background: var(--amy-danger); }
+                .result-card.score .result-card-label::before { background: var(--amy-primary); }
+                .result-card-val {
+                    font-size: 24px;
                     font-weight: 700;
+                    line-height: 1.15;
+                    font-variant-numeric: tabular-nums;
+                    white-space: nowrap;
+                }
+                .result-card.passed .result-card-val { color: var(--amy-success-text); }
+                .result-card.failed .result-card-val { color: var(--amy-danger-text); }
+                .result-card.score .result-card-val { color: var(--amy-primary-text); }
+                .result-card-sub { font-size: 13px; font-weight: 500; color: var(--amy-muted); }
+
+                .result-section-label, .result-header, .sub-result-title {
+                    font-size: 13px;
+                    font-weight: 600;
+                    margin: 0 0 10px 0;
                     display: flex;
                     align-items: center;
                     gap: 8px;
-                    color: #0f172a;
+                    color: var(--amy-fg);
+                    background: none;
+                    border: none;
+                    padding: 0;
                 }
-                body.vscode-dark .sub-result-title,
-                body.vscode-high-contrast .sub-result-title {
-                    color: #f1f5f9;
-                }
+                .sub-result-title { margin-top: 18px; }
                 .tech-badge {
-                    padding: 3px 8px;
-                    border-radius: 6px;
-                    font-size: 11.5px;
-                    font-weight: 700;
+                    padding: 2px 9px;
+                    border-radius: 999px;
+                    font-size: 11px;
+                    font-weight: 600;
+                    background: var(--amy-primary-soft);
+                    color: var(--amy-primary-text);
                 }
-                .tech-badge.spring {
-                    background: #ffedd5;
-                    color: #9a3412;
-                    border: 1px solid #fed7aa;
-                }
-                .tech-badge.react {
-                    background: #e0f2fe;
-                    color: #0369a1;
-                    border: 1px solid #bae6fd;
-                }
-                body.vscode-dark .tech-badge.spring {
-                    background: rgba(249, 115, 22, 0.2);
-                    color: #fdba74;
-                    border-color: rgba(249, 115, 22, 0.35);
-                }
-                body.vscode-dark .tech-badge.react {
-                    background: rgba(14, 165, 233, 0.2);
-                    color: #7dd3fc;
-                    border-color: rgba(14, 165, 233, 0.35);
-                }
+                .tech-badge.spring { background: var(--amy-success-soft); color: var(--amy-success-text); }
+
+                .test-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
                 .test-column-header {
-                    font-size: 12.5px;
-                    font-weight: 700;
+                    font-size: 12px;
+                    font-weight: 600;
                     margin-bottom: 8px;
                     display: flex;
                     align-items: center;
                     gap: 6px;
                 }
-                .test-column-header.passed { color: #15803d; }
-                .test-column-header.failed { color: #b91c1c; }
-                body.vscode-dark .test-column-header.passed { color: #4ade80; }
-                body.vscode-dark .test-column-header.failed { color: #f87171; }
+                .test-column-header.passed { color: var(--amy-success-text); }
+                .test-column-header.failed { color: var(--amy-danger-text); }
 
-                /* TEST LIST BOXES & ROWS */
                 .terminal-box {
-                    border: 1px solid #cbd5e1;
-                    border-radius: 10px;
+                    border: 1px solid var(--amy-border);
+                    border-radius: var(--amy-radius);
                     padding: 12px 14px;
-                    background: #0f172a;
-                    color: #f8fafc;
-                    font-family: var(--vscode-editor-font-family, Consolas, monospace);
+                    background: var(--vscode-terminal-background, var(--amy-bg));
+                    color: var(--vscode-terminal-foreground, var(--amy-fg));
+                    font-family: var(--amy-mono);
                     font-size: 12px;
                     line-height: 1.6;
-                    min-height: 70px;
-                    max-height: 220px;
-                    overflow-y: auto;
+                    min-height: 60px;
+                    max-height: 240px;
+                    overflow: auto;
+                    white-space: pre-wrap;
+                    overflow-wrap: anywhere;
                     text-align: left;
                     width: 100%;
-                    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.3);
                 }
-                body.vscode-dark .terminal-box,
-                body.vscode-high-contrast .terminal-box {
-                    border-color: rgba(255, 255, 255, 0.12);
-                    background: #060913;
+                .terminal-box.terminal-empty { color: var(--amy-muted); font-family: var(--amy-font); }
+                .terminal-box.passed-box, .terminal-box.failed-box {
+                    background: transparent;
+                    font-family: var(--amy-font);
+                    white-space: normal;
+                    padding: 6px;
+                    min-height: 48px;
+                    max-height: 220px;
                 }
-                .terminal-box.passed-box {
-                    background: #f8fafc;
-                    border: 1.5px solid #86efac;
-                    color: #15803d;
-                    box-shadow: none;
-                }
-                .terminal-box.failed-box {
-                    background: #f8fafc;
-                    border: 1.5px solid #fca5a5;
-                    color: #b91c1c;
-                    box-shadow: none;
-                }
-                body.vscode-dark .terminal-box.passed-box,
-                body.vscode-high-contrast .terminal-box.passed-box {
-                    background: rgba(15, 23, 42, 0.7);
-                    border-color: rgba(74, 222, 128, 0.4);
-                    color: #86efac;
-                }
-                body.vscode-dark .terminal-box.failed-box,
-                body.vscode-high-contrast .terminal-box.failed-box {
-                    background: rgba(15, 23, 42, 0.7);
-                    border-color: rgba(248, 113, 113, 0.4);
-                    color: #fca5a5;
-                }
-
                 .test-item-row {
                     display: flex;
-                    align-items: center;
+                    align-items: flex-start;
                     gap: 10px;
-                    padding: 7px 10px;
-                    margin-bottom: 5px;
-                    border-radius: 6px;
-                    font-size: 12px;
-                    font-weight: 600;
-                    font-family: var(--vscode-editor-font-family, Consolas, monospace);
-                    word-break: break-all;
+                    padding: 8px 10px;
+                    border-radius: 8px;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    line-height: 1.45;
+                    color: var(--amy-fg);
+                    word-break: normal;
+                    overflow-wrap: anywhere;
                 }
-                .test-item-row:last-child {
-                    margin-bottom: 0;
-                }
-                .test-item-row.passed {
-                    background: #ffffff;
-                    border: 1px solid #bbf7d0;
-                    color: #15803d;
-                }
-                .test-item-row.failed {
-                    background: #ffffff;
-                    border: 1px solid #fecdd3;
-                    color: #b91c1c;
-                }
-                body.vscode-dark .test-item-row.passed,
-                body.vscode-high-contrast .test-item-row.passed {
-                    background: rgba(0, 0, 0, 0.35);
-                    border-color: rgba(74, 222, 128, 0.25);
-                    color: #86efac;
-                }
-                body.vscode-dark .test-item-row.failed,
-                body.vscode-high-contrast .test-item-row.failed {
-                    background: rgba(0, 0, 0, 0.35);
-                    border-color: rgba(248, 113, 113, 0.25);
-                    color: #fca5a5;
-                }
+                .test-item-row + .test-item-row { margin-top: 2px; }
+                .test-item-row:hover { background: var(--amy-subtle); }
                 .test-item-badge {
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    width: 20px;
-                    height: 20px;
+                    width: 18px;
+                    height: 18px;
                     border-radius: 50%;
-                    font-weight: 800;
-                    font-size: 11px;
+                    font-weight: 700;
+                    font-size: 10px;
                     flex-shrink: 0;
+                    margin-top: 1px;
+                    color: var(--amy-on-primary);
                 }
-                .test-item-badge.passed {
-                    background: #16a34a;
-                    color: #ffffff;
-                }
-                .test-item-badge.failed {
-                    background: #dc2626;
-                    color: #ffffff;
-                }
+                .test-item-badge.passed { background: var(--amy-success); }
+                .test-item-badge.failed { background: var(--amy-danger); }
+                .test-empty { color: var(--amy-muted); padding: 10px; text-align: center; font-size: 12px; }
+
                 .result-footer {
                     display: flex;
                     justify-content: flex-end;
-                    margin-top: 22px;
+                    margin-top: 20px;
                     padding-top: 16px;
-                    border-top: 1px solid #e2e8f0;
+                    border-top: 1px solid var(--amy-border);
                 }
-                body.vscode-dark .result-footer,
-                body.vscode-high-contrast .result-footer {
-                    border-top-color: rgba(255, 255, 255, 0.1);
-                }
-                .result-done-btn {
-                    padding: 9px 26px;
-                    font-size: 13px;
-                    font-weight: 700;
-                    border-radius: 8px;
-                    background: var(--amy-primary, #2563eb);
-                    color: #ffffff;
-                    border: none;
-                    cursor: pointer;
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    transition: background 0.15s ease, transform 0.1s ease;
-                }
-                .result-done-btn:hover {
-                    background: var(--amy-primary-hover, #1d4ed8);
-                    transform: translateY(-1px);
-                }
+                .result-done-btn { padding: 9px 28px; font-size: 13px; box-shadow: none; }
 
+                /* ═══ NARROW PANEL ═══ */
                 @media (max-width: 640px) {
-                    .result-cards {
-                        grid-template-columns: repeat(2, 1fr) !important;
-                    }
-                    .result-modal {
-                        padding: 18px 16px !important;
-                    }
+                    .result-cards { grid-template-columns: repeat(2, 1fr); }
+                    .test-columns { grid-template-columns: 1fr; }
+                    .result-modal { padding: 18px 16px; }
                 }
-
-                /* RESPONSIVE QUERIES (Auto-adjust when sidebar is reduced/narrow) */
                 @media (max-width: 520px) {
-                    .topbar {
-                        padding: 6px 10px;
-                        gap: 6px;
-                    }
-                    .breadcrumb-wrapper {
-                        display: none;
-                    }
-                    .result-cards {
-                        grid-template-columns: repeat(2, 1fr);
-                    }
-                    .content-header {
-                        padding: 6px 8px;
-                        gap: 4px;
-                        flex-wrap: wrap;
-                    }
-                    .tab-segment-group {
-                        width: 100%;
-                        display: flex;
-                    }
-                    .tab-btn {
-                        padding: 5px 8px;
-                        font-size: 11.5px;
-                        white-space: nowrap;
-                        flex: 1;
-                        justify-content: center;
-                    }
-                    /* Convert 4 squished buttons into a clean 2x2 grid */
-                    .main-layout {
-                        margin-bottom: 124px;
-                    }
-                    .action-bar {
-                        height: auto;
-                        min-height: 114px;
-                        flex-direction: column;
-                        padding: 10px 12px;
-                        gap: 8px;
-                    }
-                    .action-bar-left,
-                    .action-bar-right {
-                        width: 100%;
-                        display: flex;
-                        gap: 8px;
-                    }
-                    .btn-action {
-                        height: 48px;
-                        min-height: 48px;
-                        font-size: 13px;
-                        padding: 0 10px;
-                        border-radius: 8px;
-                    }
-                    .btn-action .btn-inner-row {
-                        gap: 6px;
-                        font-size: 13px;
-                        font-weight: 700;
-                        white-space: nowrap;
-                    }
-                    .btn-action .save-time {
-                        font-size: 10.5px;
-                        white-space: nowrap;
-                    }
+                    .topbar { padding: 8px 10px; gap: 8px; }
+                    .status-strip { padding: 6px 10px; }
+                    .content-header { padding: 6px 8px; flex-wrap: wrap; }
+                    .tab-segment-group { width: 100%; }
+                    .tab-btn { padding: 5px 6px; font-size: 11.5px; white-space: nowrap; flex: 1; justify-content: center; }
+                    .tab-long { display: none; }
+                    .main-layout { margin: 10px; }
+                    .action-bar { grid-template-columns: auto auto minmax(0, 1fr); }
+                    .btn-submit { grid-column: 1 / -1; }
+                    .res-progress-tag { display: none; }
+                    .result-modal-title-group { flex: 1; }
                 }
             </style>
         </head>
@@ -1938,7 +1601,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         ${languagesHtml}
                         ${
 													courseInfo.errorMessage
-														? `<div style="color: #ef4444; margin-top: 16px; font-weight: 600; text-align: center; border: 1px solid rgba(239, 68, 68, 0.3); padding: 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.08);">${courseInfo.errorMessage}</div>`
+														? `<div class="welcome-error">${courseInfo.errorMessage}</div>`
 														: `<div class="buttons">
                             <button class="btn-start" id="start">Start Assessment</button>
                         </div>`
@@ -1966,99 +1629,55 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                 <div id="status-bar" class="status-msg" style="display: none;"></div>
                 <div class="topbar">
                     <div class="topbar-left">
-                        <div class="logo-container">
-                            <img src="${logoUri}" alt="Amypo" class="logo">
-                        </div>
-                        <div class="breadcrumb-wrapper" title="${courseInfo.course_name} / ${courseInfo.module_name}">
-                            <span class="breadcrumb-course">${courseInfo.course_name || "Course"}</span>
-                            <span class="breadcrumb-divider">/</span>
-                            <span class="breadcrumb-module">${courseInfo.module_name || "Module"}</span>
+                        <div class="brand-mark"><img src="${logoUri}" alt="Amypo" class="logo"></div>
+                        <div class="topbar-titles" title="${courseInfo.course_name || ""} / ${courseInfo.module_name || ""}">
+                            <div class="topbar-title">${courseInfo.module_name || "Module"}</div>
+                            <div class="topbar-sub">${courseInfo.course_name || "Course"}</div>
                         </div>
                     </div>
 
                     <div class="topbar-right">
-                        <!-- Live Assessment Timer -->
-                        <div class="timer-pill" id="test-timer-badge" title="Assessment Duration">
+                        <div class="timer-pill" id="test-timer-badge" title="Time spent on this assessment">
                             <span class="timer-pulse"></span>
-                            <span class="ui-icon" style="margin-right: 2px;">
-                                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="8" cy="8.5" r="6"/>
-                                    <polyline points="8 5.5 8 8.5 10.5 10"/>
-                                    <path d="M6 1.5h4"/>
-                                </svg>
-                            </span>
+                            <span class="ui-icon"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="6"/><polyline points="8 5.5 8 8.5 10.5 10"/><path d="M6 1.5h4"/></svg></span>
                             <span id="test-timer-display">00:00:00</span>
                         </div>
 
-                        <!-- User Profile Popover -->
                         <div class="tooltip-container">
-                            <div class="meta-chip" tabindex="0">
-                                <span class="ui-icon">
-                                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="8" cy="5" r="3.2"/>
-                                        <path d="M2.5 14.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/>
-                                    </svg>
-                                </span>
-                                <span>${courseInfo.user_name ? courseInfo.user_name.split(" ")[0] : "Candidate"}</span>
-                                <span class="chip-caret">▾</span>
-                            </div>
+                            <button class="avatar-btn" aria-label="Your profile and test details">${userInitials}</button>
                             <div class="tooltip-content">
-                                <div class="tooltip-title">
-                                    <span class="ui-icon" style="margin-right: 4px;">
-                                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="8" cy="5" r="3.2"/>
-                                            <path d="M2.5 14.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/>
-                                        </svg>
-                                    </span> Candidate Profile
-                                </div>
+                                <div class="tooltip-title"><span class="ui-icon"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5" r="3.2"/><path d="M2.5 14.5c0-3 2.5-4.8 5.5-4.8s5.5 1.8 5.5 4.8"/></svg></span> Your profile</div>
                                 <div class="tooltip-grid">
                                     <div class="tooltip-row"><span class="k">Name</span><span class="v">${courseInfo.user_name || "N/A"}</span></div>
                                     <div class="tooltip-row"><span class="k">Email</span><span class="v">${courseInfo.user_email || "N/A"}</span></div>
-                                    <div class="tooltip-row"><span class="k">Roll No</span><span class="v">${courseInfo.user_roll_no || "N/A"}</span></div>
+                                    <div class="tooltip-row"><span class="k">Roll no</span><span class="v">${courseInfo.user_roll_no || "N/A"}</span></div>
                                     <div class="tooltip-row"><span class="k">College</span><span class="v">${courseInfo.user_college || "N/A"}</span></div>
                                     <div class="tooltip-row"><span class="k">Department</span><span class="v">${courseInfo.user_department || "N/A"}</span></div>
-                                    <div class="tooltip-row"><span class="k">Batch / Sec</span><span class="v">${(courseInfo.user_batch || "-") + " / " + (courseInfo.user_section || "-")}</span></div>
+                                    <div class="tooltip-row"><span class="k">Batch / section</span><span class="v">${(courseInfo.user_batch || "-") + " / " + (courseInfo.user_section || "-")}</span></div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Course Meta Popover -->
-                        <div class="tooltip-container">
-                            <div class="meta-chip" tabindex="0">
-                                <span class="ui-icon">
-                                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="8" cy="8" r="6.5"/>
-                                        <line x1="8" y1="7" x2="8" y2="11.5"/>
-                                        <circle cx="8" cy="4.5" r="0.8" fill="currentColor"/>
-                                    </svg>
-                                </span>
-                                <span>Details</span>
-                                <span class="chip-caret">▾</span>
-                            </div>
-                            <div class="tooltip-content">
-                                <div class="tooltip-title">
-                                    <span class="ui-icon" style="margin-right: 4px;">
-                                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="8" cy="8" r="6.5"/>
-                                            <line x1="8" y1="7" x2="8" y2="11.5"/>
-                                            <circle cx="8" cy="4.5" r="0.8" fill="currentColor"/>
-                                        </svg>
-                                    </span> Assessment Overview
-                                </div>
+                                <div class="tooltip-title tooltip-title-gap"><span class="ui-icon"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><line x1="8" y1="7" x2="8" y2="11.5"/><circle cx="8" cy="4.5" r="0.8" fill="currentColor"/></svg></span> Assessment</div>
                                 <div class="tooltip-grid">
                                     <div class="tooltip-row"><span class="k">Course</span><span class="v">${courseInfo.course_name || "N/A"}</span></div>
                                     <div class="tooltip-row"><span class="k">Topic</span><span class="v">${courseInfo.topic_name || "N/A"}</span></div>
                                     <div class="tooltip-row"><span class="k">Module</span><span class="v">${courseInfo.module_name || "N/A"}</span></div>
-                                    <div class="tooltip-row"><span class="k">Test Type</span><span class="v">${courseInfo.test_type || "Assessment"}</span></div>
+                                    <div class="tooltip-row"><span class="k">Test type</span><span class="v">${courseInfo.test_type || "Assessment"}</span></div>
+                                    <div class="tooltip-row"><span class="k">App version</span><span class="v">v${courseInfo.version ?? "-"}</span></div>
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Version Tag -->
-                        <span class="version-tag">
-                            v${courseInfo.version ?? "1.5.9"}
-                        </span>
                     </div>
+                </div>
+
+                <div class="status-strip">
+                    <span class="status-save" id="status-save">
+                        <span class="ui-icon"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.7 1A2.5 2.5 0 0 0 4.5 12.5z"/><polyline points="6 9.5 7.5 11 10 8"/></svg></span>
+                        <span id="last-saved-prefix" style="display: none;">Auto-saved </span><span id="last-saved-time">Not saved yet</span>
+                    </span>
+                    <span class="status-check" id="status-check" style="display: none;">
+                        <span>Last check</span>
+                        <span class="mini-track"><span class="mini-fill" id="status-check-fill"></span></span>
+                        <span class="status-check-val" id="status-check-val">0 / 0</span>
+                    </span>
                 </div>
 
                 <div class="main-layout">
@@ -2081,20 +1700,12 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                             <path d="M3 2.5A1.5 1.5 0 0 1 4.5 1h5l4 4v8.5A1.5 1.5 0 0 1 12 15H4.5A1.5 1.5 0 0 1 3 13.5v-11z"/>
                                             <polyline points="9.5 1 9.5 5 13.5 5"/>
                                         </svg>
-                                    </span> SRS Document
-                                    <span class="tab-badge">PDF</span>
+                                    </span> SRS<span class="tab-long">&nbsp;document</span>
+                                    <span class="tab-badge tab-long">PDF</span>
                                 </button>
-                            </div>
-
-                            <div class="header-actions">
-                                <button class="icon-action-btn" id="view-res-btn" style="display: none;" title="Open Test Results">
-                                    <span class="ui-icon" style="margin-right: 5px;">
-                                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                            <rect x="2" y="9" width="3" height="5" rx="0.8"/>
-                                            <rect x="6.5" y="5" width="3" height="9" rx="0.8"/>
-                                            <rect x="11" y="2" width="3" height="12" rx="0.8"/>
-                                        </svg>
-                                    </span> Results
+                                <button class="tab-btn" id="view-res-btn" title="Your latest Check verify result">
+                                    <span class="ui-icon"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="3" height="5" rx="0.8"/><rect x="6.5" y="5" width="3" height="9" rx="0.8"/><rect x="11" y="2" width="3" height="12" rx="0.8"/></svg></span> Results
+                                    <span class="tab-badge tab-badge-result" id="res-tab-badge" style="display: none;"></span>
                                 </button>
                             </div>
                         </div>
@@ -2103,11 +1714,11 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                             <!-- Loader -->
                             <div class="loader-container" id="loader" style="padding: 24px;">
                                 <div class="spinner"></div>
-                                <div style="font-weight: 500;">Loading test environment...</div>
+                                <div>Loading your question…</div>
                             </div>
 
                             <!-- Error -->
-                            <div id="error-view" style="display: none; color: #ef4444; text-align: center; margin-top: 40px; padding: 24px;">
+                            <div id="error-view" class="error-view">
                                 <h2 id="error-msg">Failed to load test.</h2>
                             </div>
 
@@ -2116,9 +1727,33 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 <div id="q-content" style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; user-select: none; -webkit-user-select: none;">
                                     <div class="q-header-row">
                                         <div class="q-title" id="q-title">Loading Question...</div>
-                                        <div class="marks-badge" id="q-marks-badge" style="display: none;">
-                                            <span>✨</span> <span id="q-marks-val">0</span> Marks
+                                        <div class="q-header-actions">
+                                            <div class="marks-badge" id="q-marks-badge" style="display: none;">
+                                                <span id="q-marks-val">0</span> marks
+                                            </div>
+                                            <div class="tooltip-container howto-container">
+                                                <button class="help-btn" id="howto" aria-label="How to complete this assessment">
+                                                    <span class="ui-icon"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 4 4 5.5 6.5 3"/><polyline points="2.5 9 4 10.5 6.5 8"/><line x1="8.5" y1="4.5" x2="13.5" y2="4.5"/><line x1="8.5" y1="9.5" x2="13.5" y2="9.5"/><line x1="8.5" y1="13" x2="13.5" y2="13"/></svg></span>
+                                                    <span class="help-count" id="howto-count">0/4</span>
+                                                </button>
+                                                <div class="tooltip-content howto-popover" role="tooltip">
+                                                    <div class="tooltip-title">How to complete</div>
+                                                    <ol class="howto-list">
+                                                        <li class="howto-step" id="howto-1"><span class="howto-dot"></span><span>Read the question and SRS document</span></li>
+                                                        <li class="howto-step" id="howto-2"><span class="howto-dot"></span><span>Build it in the editor. Your work auto-saves.</span></li>
+                                                        <li class="howto-step" id="howto-3"><span class="howto-dot"></span><span>Run Check verify until all tests pass</span></li>
+                                                        <li class="howto-step" id="howto-4"><span class="howto-dot"></span><span>Final submit when you're done</span></li>
+                                                    </ol>
+                                                </div>
+                                            </div>
                                         </div>
+                                    </div>
+                                    <div class="q-meta">
+                                        ${languageChips}
+                                        <span class="q-meta-chip" id="q-testcount" style="display: none;">
+                                            <span class="ui-icon"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 4 4 5.5 6.5 3"/><polyline points="2.5 9 4 10.5 6.5 8"/><line x1="8.5" y1="4.5" x2="13.5" y2="4.5"/><line x1="8.5" y1="9.5" x2="13.5" y2="9.5"/></svg></span>
+                                            <span id="q-testcount-val">0</span> test cases
+                                        </span>
                                     </div>
                                     <div class="q-description" id="q-desc"></div>
                                 </div>
@@ -2128,20 +1763,20 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                             <div id="src-view" style="flex: 1; min-height: 0; display: none; flex-direction: column; position: relative; overflow: hidden;" oncontextmenu="return false;">
                                 <div class="srs-toolbar" id="srs-toolbar-bar" style="display: none;">
                                     <div class="srs-toolbar-group">
-                                        <button class="srs-btn" id="srs-zoom-out" title="Zoom Out">➖</button>
+                                        <button class="srs-btn" id="srs-zoom-out" title="Zoom out"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
                                         <span class="srs-zoom-val" id="srs-zoom-val">100%</span>
-                                        <button class="srs-btn" id="srs-zoom-in" title="Zoom In">➕</button>
+                                        <button class="srs-btn" id="srs-zoom-in" title="Zoom in"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="8" x2="13" y2="8"/><line x1="8" y1="3" x2="8" y2="13"/></svg></button>
                                     </div>
                                     <div class="srs-toolbar-group">
-                                        <input type="text" class="srs-search-input" id="srs-search-input" placeholder="Find in SRS..." />
+                                        <input type="text" class="srs-search-input" id="srs-search-input" placeholder="Find in document…" />
                                         <span class="srs-search-results" id="srs-search-results">0 matches</span>
-                                        <button class="srs-btn" id="srs-search-prev" title="Previous match">▲</button>
-                                        <button class="srs-btn" id="srs-search-next" title="Next match">▼</button>
+                                        <button class="srs-btn" id="srs-search-prev" title="Previous match"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 10 8 6 12 10"/></svg></button>
+                                        <button class="srs-btn" id="srs-search-next" title="Next match"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 6 8 10 12 6"/></svg></button>
                                     </div>
                                 </div>
                                 <div id="src-loader" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--vscode-descriptionForeground); position: absolute; inset: 0; background: var(--vscode-editor-background); z-index: 10;">
                                     <div class="spinner"></div>
-                                    <div style="font-weight: 500;">Loading SRS document...</div>
+                                    <div>Loading SRS document…</div>
                                 </div>
                                 <div id="pdf-container" style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 16px; background: var(--vscode-editor-background); display: none; flex-direction: column;"></div>
                             </div>
@@ -2149,81 +1784,52 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     </div>
                 </div>
 
-                <!-- Modern Action Bar -->
+                <!-- Action Bar -->
                 <div class="action-bar">
-                    <div class="action-bar-left">
-                        <button class="btn-action btn-save" id="save-btn" title="Save workspace state to cloud">
-                            <div class="btn-inner-row">
-                                <div class="btn-spinner" id="save-spinner"></div>
-                                <span class="ui-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12.5 14H3.5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3.5 2H10l3.5 3.5v7a1.5 1.5 0 0 1-1.5 1.5z"/>
-                                        <polyline points="9.5 2 9.5 5.5 4.5 5.5"/>
-                                        <polyline points="4.5 14 4.5 9.5 11.5 9.5 11.5 14"/>
-                                    </svg>
-                                </span>
-                                <span>Save</span>
-                            </div>
-                            <div class="save-time">
-                                <span>Saved: </span><span id="last-saved-time">ready</span>
-                            </div>
-                        </button>
-                        <button class="btn-action btn-pull" id="pull-btn" title="Pull latest changes from remote repository">
-                            <div class="btn-inner-row">
-                                <div class="btn-spinner" id="pull-spinner"></div>
-                                <span class="ui-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M8 2v9"/>
-                                        <polyline points="4.5 7.5 8 11 11.5 7.5"/>
-                                        <path d="M2.5 13.5h11"/>
-                                    </svg>
-                                </span>
-                                <span>Pull</span>
-                            </div>
-                            <span class="save-time" id="pull-status-label">Sync code</span>
-                        </button>
-                    </div>
+                    <button class="btn-icon" id="save-btn" title="Save now (your work also auto-saves)" aria-label="Save now">
+                        <div class="btn-spinner" id="save-spinner"></div>
+                        <span class="ui-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 14H3.5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3.5 2H10l3.5 3.5v7a1.5 1.5 0 0 1-1.5 1.5z"/><polyline points="9.5 2 9.5 5.5 4.5 5.5"/><polyline points="4.5 14 4.5 9.5 11.5 9.5 11.5 14"/></svg></span>
+                        <span>Save</span>
+                    </button>
+                    <button class="btn-icon" id="pull-btn" title="Pull your latest saved code" aria-label="Pull your latest saved code">
+                        <div class="btn-spinner" id="pull-spinner"></div>
+                        <span class="ui-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v9"/><polyline points="4.5 7.5 8 11 11.5 7.5"/><path d="M2.5 13.5h11"/></svg></span>
+                        <span>Pull</span>
+                        <span class="sr-only" id="pull-status-label">Sync code</span>
+                    </button>
+                    <button class="btn-verify" id="verify-btn" title="Run the test cases on your code">
+                        <span class="ui-icon"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><polygon points="4 2.5 13 8 4 13.5 4 2.5"/></svg></span>
+                        <span>Check verify</span>
+                    </button>
+                    <button class="btn-submit" id="submit-btn" title="Submit your assessment for grading">
+                        <div class="btn-spinner" id="submit-spinner"></div>
+                        <span class="ui-icon"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5l-6 13-2.5-5.5L.5 6.5l14-5z"/><line x1="6" y1="9" x2="14.5" y2="1.5"/></svg></span>
+                        <span>Final submit</span>
+                    </button>
+                </div>
 
-                    <div class="action-bar-right">
-                        <button class="btn-action btn-verify" id="verify-btn" title="Run tests and verify implementation">
-                            <div class="btn-inner-row">
-                                <span class="ui-icon">
-                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                                        <polygon points="4 2.5 13 8 4 13.5 4 2.5"/>
-                                    </svg>
-                                </span>
-                                <span>Check Verify</span>
-                            </div>
-                            <span class="save-time">Run testcases</span>
-                        </button>
-                        <button class="btn-action btn-submit" id="submit-btn" title="Final submission of your assessment">
-                            <div class="btn-inner-row">
-                                <div class="btn-spinner" id="submit-spinner"></div>
-                                <span class="ui-icon">
-                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14.5 1.5l-6 13-2.5-5.5L.5 6.5l14-5z"/>
-                                        <line x1="6" y1="9" x2="14.5" y2="1.5"/>
-                                    </svg>
-                                </span>
-                                <span>Final Submit</span>
-                            </div>
-                            <span class="save-time">Grade assessment</span>
-                        </button>
+                <!-- Final submit confirmation -->
+                <div id="confirm-overlay" class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+                    <div class="confirm-card">
+                        <div class="confirm-icon" id="confirm-icon"><span class="ui-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 1.5l-6 13-2.5-5.5L.5 6.5l14-5z"/><line x1="6" y1="9" x2="14.5" y2="1.5"/></svg></span></div>
+                        <div class="confirm-title" id="confirm-title">Submit your assessment?</div>
+                        <div class="confirm-text" id="confirm-text">You can't change your code after you submit.</div>
+                        <div class="confirm-actions">
+                            <button class="btn-ghost" id="confirm-cancel">Keep working</button>
+                            <button class="btn-confirm" id="confirm-ok">Submit</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Verification Loader UI -->
-                <div id="verify-overlay" class="verify-overlay">
+                <!-- Verification Progress -->
+                <div id="verify-overlay" class="verify-overlay" role="alertdialog" aria-live="polite" aria-busy="true">
                     <div class="verify-modal">
-                        <div class="verify-terminal" id="verify-terminal">
-                            <div class="verify-term-line" id="vline-1"><span>> Checking modules...</span></div>
-                            <div class="verify-term-line" id="vline-2"><span>> Loading assets...</span></div>
-                            <div class="verify-term-line" id="vline-3"><span>> Validating signature...</span></div>
-                            <div class="verify-term-line" id="vline-4"><span>> Running scan...</span></div>
-                            <div class="verify-term-line" id="vline-5"><span>> Checking dependencies...</span></div>
-                            <div class="verify-term-line" id="vline-6"><span>> Verification in progress...<div class="verify-spinner"></div></span></div>
-                        </div>
-                        <div class="verify-text">Verification is in Progress...</div>
+                        <div class="verify-title">Checking your code</div>
+                        <div class="verify-sub">This usually takes under a minute. Please keep this window open.</div>
+                        <ol class="verify-steps">
+                            <li class="verify-step" id="vstep-1"><span class="step-dot"></span><span>Preparing test cases</span></li>
+                            <li class="verify-step" id="vstep-2"><span class="step-dot"></span><span>Running tests and scoring</span></li>
+                        </ol>
                     </div>
                 </div>
 
@@ -2233,7 +1839,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         <!-- Modern Non-Colliding Modal Header -->
                         <div class="result-modal-header">
                             <div class="result-modal-title-group">
-                                <div class="result-modal-icon-badge">
+                                <div class="result-modal-icon-badge" id="res-icon-badge">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="3" y="12" width="4" height="9" rx="1"/>
                                         <rect x="10" y="6" width="4" height="15" rx="1"/>
@@ -2241,8 +1847,8 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                     </svg>
                                 </div>
                                 <div class="result-modal-title-text">
-                                    <div class="result-modal-title">Test Results Summary</div>
-                                    <div class="result-modal-subtitle">Evaluation and automated test execution report</div>
+                                    <div class="result-modal-title" id="res-title">Test results</div>
+                                    <div class="result-modal-subtitle" id="res-subtitle">Here is how your code did against the test cases.</div>
                                 </div>
                             </div>
                             <div class="result-modal-header-actions">
@@ -2274,19 +1880,19 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                             </div>
                             <div class="result-card score">
                                 <span class="result-card-label">Score</span>
-                                <span class="result-card-val" id="res-score">0.00</span>
+                                <span class="result-card-val"><span id="res-score">0.00</span> <span class="result-card-sub" id="res-score-max"></span></span>
                             </div>
                         </div>
 
                         <div id="res-test-cases-section" style="display: none; margin-bottom: 25px; width: 100%;">
-                            <div style="display: flex; gap: 16px; width: 100%; box-sizing: border-box;">
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header passed">✓ Passed Tests</div>
-                                    <div class="terminal-box passed-box" id="res-passed-tests" style="min-height: 60px; max-height: 160px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                            <div class="test-columns">
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header passed">Passed</div>
+                                    <div class="terminal-box passed-box" id="res-passed-tests">None</div>
                                 </div>
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header failed">✕ Failed Tests</div>
-                                    <div class="terminal-box failed-box" id="res-failed-tests" style="min-height: 60px; max-height: 160px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header failed">Failed</div>
+                                    <div class="terminal-box failed-box" id="res-failed-tests">None</div>
                                 </div>
                             </div>
                         </div>
@@ -2294,26 +1900,26 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         <!-- FULLSTACK BREAKDOWN -->
                         <div id="res-fs-cases-section" style="display: none; margin-bottom: 25px; width: 100%;">
                             <h4 class="sub-result-title"><span class="tech-badge spring">Spring Boot</span> Test Results</h4>
-                            <div style="display: flex; gap: 16px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header passed">✓ Passed Tests</div>
-                                    <div class="terminal-box passed-box" id="res-fs-spring-passed" style="min-height: 50px; max-height: 120px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                            <div class="test-columns" style="margin-bottom: 14px;">
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header passed">Passed</div>
+                                    <div class="terminal-box passed-box" id="res-fs-spring-passed">None</div>
                                 </div>
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header failed">✕ Failed Tests</div>
-                                    <div class="terminal-box failed-box" id="res-fs-spring-failed" style="min-height: 50px; max-height: 120px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header failed">Failed</div>
+                                    <div class="terminal-box failed-box" id="res-fs-spring-failed">None</div>
                                 </div>
                             </div>
 
                             <h4 class="sub-result-title"><span class="tech-badge react">React</span> Test Results</h4>
-                            <div style="display: flex; gap: 16px; width: 100%; box-sizing: border-box; margin-bottom: 15px;">
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header passed">✓ Passed Tests</div>
-                                    <div class="terminal-box passed-box" id="res-fs-react-passed" style="min-height: 50px; max-height: 120px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                            <div class="test-columns" style="margin-bottom: 14px;">
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header passed">Passed</div>
+                                    <div class="terminal-box passed-box" id="res-fs-react-passed">None</div>
                                 </div>
-                                <div style="flex: 1; min-width: 0;">
-                                    <div class="test-column-header failed">✕ Failed Tests</div>
-                                    <div class="terminal-box failed-box" id="res-fs-react-failed" style="min-height: 50px; max-height: 120px; overflow-y: auto; overflow-wrap: break-word;">None</div>
+                                <div style="min-width: 0;">
+                                    <div class="test-column-header failed">Failed</div>
+                                    <div class="terminal-box failed-box" id="res-fs-react-failed">None</div>
                                 </div>
                             </div>
 
@@ -2352,7 +1958,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                         <line x1="8.5" y1="10" x2="11.5" y2="10"/>
                                     </svg>
                                 </span>
-                                <span>Terminal Output</span>
+                                <span>Details</span>
                             </div>
                             <div class="terminal-box" id="res-terminal">No output from Terminal</div>
                         </div>
@@ -2360,7 +1966,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         <!-- FOOTER ACTION -->
                         <div class="result-footer">
                             <button class="result-done-btn" id="result-footer-close">
-                                <span>Done</span>
+                                <span>Back to my code</span>
                             </button>
                         </div>
                     </div>
@@ -2380,6 +1986,24 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                 let expectedTestCount = 0;
                 let totalQuestionMark = 0;
                 let currentQData = null;
+                let lastResult = null; // { passed, total, pct } from the latest Check verify
+
+                // "How to complete": steps before n are done, step n is current
+                function setHowto(n) {
+                    for (let i = 1; i <= 4; i++) {
+                        const step = document.getElementById('howto-' + i);
+                        if (step) step.className = 'howto-step' + (i < n ? ' done' : i === n ? ' current' : '');
+                    }
+                    const done = Math.min(n - 1, 4);
+                    const count = document.getElementById('howto-count');
+                    if (count) count.innerText = done + '/4';
+                    const btn = document.getElementById('howto');
+                    if (btn) btn.classList.toggle('complete', done === 4);
+                }
+                let howtoStage = 1;
+                function advanceHowto(n) {
+                    if (n > howtoStage) { howtoStage = n; setHowto(n); }
+                }
                 const storageUrl = "${courseInfo.storageUrl || ""}";
                 const vscode = acquireVsCodeApi();
 
@@ -2615,6 +2239,10 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                 const viewResBtn = document.getElementById('view-res-btn');
                 if (viewResBtn) {
                     viewResBtn.onclick = () => {
+                        if (!lastResult) {
+                            showNotification('Run Check verify to see your results.', 'info', 3500);
+                            return;
+                        }
                         if (resOverlay) resOverlay.style.display = 'flex';
                     };
                 }
@@ -2663,41 +2291,60 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         const vOverlay = document.getElementById('verify-overlay');
                         if(vOverlay) vOverlay.style.display = 'flex';
 
-                        // Reset all lines
-                        for (let i = 1; i <= 6; i++) {
-                            const line = document.getElementById('vline-' + i);
-                            if(line) line.className = 'verify-term-line';
-                        }
-
-                        let currentLine = 1;
-                        if (vInterval) clearInterval(vInterval);
-
-                        vInterval = setInterval(() => {
-                            if (currentLine <= 6) {
-                                if (currentLine > 1) {
-                                    const prev = document.getElementById('vline-' + (currentLine - 1));
-                                    if(prev) prev.className = 'verify-term-line active';
-                                }
-                                const curr = document.getElementById('vline-' + currentLine);
-                                if(curr) curr.className = 'verify-term-line active current';
-                                currentLine++;
-                            } else {
-                                clearInterval(vInterval);
+                        // Step 1 while test cases download; step 2 until the result arrives
+                        const setStep = (n) => {
+                            for (let i = 1; i <= 2; i++) {
+                                const step = document.getElementById('vstep-' + i);
+                                if (step) step.className = 'verify-step' + (i < n ? ' done' : i === n ? ' current' : '');
                             }
-                        }, 800);
+                        };
+                        setStep(1);
+                        if (vInterval) clearTimeout(vInterval);
+                        vInterval = setTimeout(() => setStep(2), 2500);
 
                         vscode.postMessage({ command: 'verify' });
                     };
                 }
 
                 const submitBtn = document.getElementById('submit-btn');
+                const confirmOverlay = document.getElementById('confirm-overlay');
+                const closeConfirm = () => { if (confirmOverlay) confirmOverlay.classList.remove('visible'); };
                 if (submitBtn) {
                     submitBtn.onclick = () => {
+                        const text = document.getElementById('confirm-text');
+                        const icon = document.getElementById('confirm-icon');
+                        const allPassed = lastResult && lastResult.pct === 100;
+                        if (text) {
+                            if (!lastResult) {
+                                text.innerText = "You haven't run Check verify yet. You can't change your code after you submit.";
+                            } else if (!allPassed) {
+                                text.innerText = 'Only ' + lastResult.passed + ' of ' + lastResult.total + " tests pass right now. You can't change your code after you submit.";
+                            } else {
+                                text.innerText = "All tests pass. You can't change your code after you submit.";
+                            }
+                        }
+                        if (icon) icon.className = 'confirm-icon' + (allPassed ? '' : ' warn');
+                        if (confirmOverlay) confirmOverlay.classList.add('visible');
+                        const cancel = document.getElementById('confirm-cancel');
+                        if (cancel) cancel.focus();
+                    };
+                }
+                const confirmCancel = document.getElementById('confirm-cancel');
+                if (confirmCancel) confirmCancel.onclick = closeConfirm;
+                if (confirmOverlay) {
+                    confirmOverlay.onclick = (e) => { if (e.target === confirmOverlay) closeConfirm(); };
+                }
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') closeConfirm();
+                });
+                const confirmOk = document.getElementById('confirm-ok');
+                if (confirmOk && submitBtn) {
+                    confirmOk.onclick = () => {
+                        closeConfirm();
                         console.log('[Amypo] Clicked Final Submit');
-                        showNotification('Submitting final assessment...', 'info', 5000);
+                        showNotification('Submitting your assessment…', 'info', 5000);
                         submitBtn.disabled = true;
                         document.getElementById('submit-spinner').style.display = 'block';
-
                         vscode.postMessage({ command: 'submit' });
                     };
                 }
@@ -2723,6 +2370,10 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     if (!lastSavedTimestamp) return;
                     const el = document.getElementById('last-saved-time');
                     if (!el) return;
+                    const prefix = document.getElementById('last-saved-prefix');
+                    if (prefix) prefix.style.display = 'inline';
+                    const saveStatus = document.getElementById('status-save');
+                    if (saveStatus) saveStatus.classList.add('saved');
 
                     const diff = Math.floor((Date.now() - lastSavedTimestamp) / 1000);
                     if (diff < 5) el.innerText = 'just now';
@@ -2731,6 +2382,8 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                     else el.innerText = Math.floor(diff / 3600) + 'h ago';
                 }
                 setInterval(updateRelativeTime, 10000);
+
+                setHowto(1);
 
                 // Start live timer if already restoring
                 if (${courseInfo.shouldRestore ? "true" : "false"}) {
@@ -2791,11 +2444,11 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 wrapper.className = 'pdf-page-wrapper';
                                 wrapper.style.position = 'relative';
                                 wrapper.style.margin = '0 auto 20px auto';
-                                wrapper.style.boxShadow = '0 4px 16px rgba(0,0,0,0.15)';
+                                wrapper.style.boxShadow = 'var(--amy-shadow)';
                                 wrapper.style.borderRadius = '4px';
                                 wrapper.style.width = '100%';
                                 wrapper.style.maxWidth = 'none'; // Essential: remove maxWidth to allow zoom past 100%
-                                wrapper.style.background = '#ffffff';
+                                wrapper.style.background = 'var(--amy-paper)';
                                 wrapper.style.transition = 'outline 0.3s ease';
 
                                 // Create page render canvas
@@ -2892,6 +2545,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 }
                             }
 
+                            const tokenColor = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
                             function drawHighlights() {
                                 const query = searchInput.value.trim().toLowerCase();
                                 canvases.forEach(item => {
@@ -2929,15 +2583,15 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                     const rectH = Math.abs(vy - vyEnd);
 
                                     if (idx === currentMatchIndex) {
-                                        ctx.fillStyle = 'rgba(255, 87, 34, 0.55)'; // Focused: Orange
+                                        ctx.fillStyle = tokenColor('--amy-highlight-active');
                                         ctx.fillRect(rectX, rectY, rectW, rectH);
-                                        ctx.strokeStyle = 'rgba(230, 74, 25, 0.9)';
+                                        ctx.strokeStyle = tokenColor('--amy-highlight-active-border');
                                         ctx.lineWidth = 1.5;
                                         ctx.strokeRect(rectX, rectY, rectW, rectH);
                                     } else {
-                                        ctx.fillStyle = 'rgba(255, 235, 59, 0.45)'; // Standard: Yellow
+                                        ctx.fillStyle = tokenColor('--amy-highlight');
                                         ctx.fillRect(rectX, rectY, rectW, rectH);
-                                        ctx.strokeStyle = 'rgba(255, 152, 0, 0.7)';
+                                        ctx.strokeStyle = tokenColor('--amy-highlight-border');
                                         ctx.lineWidth = 1;
                                         ctx.strokeRect(rectX, rectY, rectW, rectH);
                                     }
@@ -2954,7 +2608,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 const targetWrapper = canvases[match.pageIdx]?.wrapper;
                                 if (targetWrapper) {
                                     targetWrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                    targetWrapper.style.outline = '4px solid var(--vscode-focusBorder, #3b82f6)';
+                                    targetWrapper.style.outline = '4px solid var(--amy-focus)';
                                     setTimeout(() => {
                                         targetWrapper.style.outline = 'none';
                                     }, 1500);
@@ -3027,7 +2681,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 const loaderText = srcLoader.querySelector('div:nth-child(2)');
                                 if (loaderText) {
                                     loaderText.innerText = 'Failed to load PDF pages: ' + err.message;
-                                    loaderText.style.color = '#ef4444';
+                                    loaderText.style.color = 'var(--amy-danger-text)';
                                 }
                                 const spinner = srcLoader.querySelector('.spinner');
                                 if (spinner) {
@@ -3044,7 +2698,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                             const loaderText = srcLoader.querySelector('div:nth-child(2)');
                             if (loaderText) {
                                 loaderText.innerText = 'Failed to load SRS document: ' + message.error;
-                                loaderText.style.color = '#ef4444';
+                                loaderText.style.color = 'var(--amy-danger-text)';
                             }
                             const spinner = srcLoader.querySelector('.spinner');
                             if (spinner) {
@@ -3083,6 +2737,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                             const payload = message.payload;
                             const qdata = Array.isArray(payload) ? payload[0] : payload;
                             currentQData = qdata;
+                            advanceHowto(2);
 
                             if (qdata) {
                                 // Show/Hide SRC tab based on testcases availability
@@ -3119,6 +2774,12 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                         const counts = JSON.parse(qdata.testcaseCount);
                                         // Take spring count as priority, fallback to react
                                         expectedTestCount = parseInt(counts.spring || counts.react || 0);
+                                        const tcChip = document.getElementById('q-testcount');
+                                        const tcVal = document.getElementById('q-testcount-val');
+                                        if (tcChip && tcVal && expectedTestCount > 0) {
+                                            tcVal.innerText = String(expectedTestCount);
+                                            tcChip.style.display = 'inline-flex';
+                                        }
                                         console.log('[Amypo] Expected test case count:', expectedTestCount);
                                     } catch(e) {
                                         console.warn('[Amypo] Failed to parse testcaseCount:', qdata.testcaseCount);
@@ -3126,7 +2787,10 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                 }
                             }
                         } else if (message.state === 'status') {
-                            showNotification(message.text, message.type, message.type === 'error' ? 5000 : 3500);
+                            // Verify results open the results dialog instead of a toast
+                            if (!message.payload) {
+                                showNotification(message.text, message.type, message.type === 'error' ? 5000 : 3500);
+                            }
 
                             // Update cloud sync badge
                             if (message.type === 'success') {
@@ -3139,6 +2803,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                     if (pullLbl) pullLbl.innerText = 'Up to date';
                                 } else if (message.text && (message.text.includes('submitted') || message.text.includes('Final'))) {
                                     console.log('[Amypo] Final Submit Successful');
+                                    advanceHowto(5);
                                 }
                             } else if (message.type === 'error') {
                                 setSyncStatus('error', 'Sync error');
@@ -3170,7 +2835,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                     if (vOverlay) {
                                         vOverlay.style.display = 'none';
                                     }
-                                    if (vInterval) clearInterval(vInterval);
+                                    if (vInterval) clearTimeout(vInterval);
                                 }
 
                                 // Re-enable submit button on results
@@ -3197,37 +2862,58 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                     const multiplier = totalQuestionMark > 0 ? totalQuestionMark : 10;
                                     const score = totalDisplay > 0 ? ((passed / totalDisplay) * multiplier).toFixed(2) : "0.00";
                                     document.getElementById('res-score').innerText = score;
+                                    const scoreMax = document.getElementById('res-score-max');
+                                    if (scoreMax) scoreMax.innerText = '/ ' + multiplier;
 
                                     const pct = totalDisplay > 0 ? Math.round((passed / totalDisplay) * 100) : 0;
+                                    const resultState = pct === 100 ? 'state-pass' : (pct > 0 ? 'state-partial' : 'state-fail');
                                     const pBar = document.getElementById('res-progress-fill');
                                     if (pBar) {
                                         pBar.style.width = pct + '%';
-                                        pBar.style.background = pct === 100 ? '#16a34a' : (pct > 0 ? '#0284c7' : '#dc2626');
+                                        pBar.className = 'res-progress-fill ' + resultState;
                                     }
                                     const pTag = document.getElementById('res-progress-pct');
                                     if (pTag) {
-                                        pTag.innerText = pct + '% Passed';
-                                        if (pct === 0) {
-                                            pTag.style.background = 'rgba(239, 68, 68, 0.1)';
-                                            pTag.style.color = '#dc2626';
-                                            pTag.style.borderColor = 'rgba(239, 68, 68, 0.25)';
-                                        } else if (pct === 100) {
-                                            pTag.style.background = 'rgba(16, 185, 129, 0.15)';
-                                            pTag.style.color = '#15803d';
-                                            pTag.style.borderColor = 'rgba(16, 185, 129, 0.35)';
-                                        } else {
-                                            pTag.style.background = 'rgba(2, 132, 199, 0.12)';
-                                            pTag.style.color = '#0284c7';
-                                            pTag.style.borderColor = 'rgba(2, 132, 199, 0.25)';
-                                        }
+                                        pTag.innerText = pct + '% passed';
+                                        pTag.className = 'res-progress-tag ' + resultState;
+                                    }
+                                    lastResult = { passed: passed, total: totalDisplay, pct: pct };
+                                    const checkWrap = document.getElementById('status-check');
+                                    const checkFill = document.getElementById('status-check-fill');
+                                    const checkVal = document.getElementById('status-check-val');
+                                    if (checkWrap) checkWrap.style.display = 'inline-flex';
+                                    if (checkFill) {
+                                        checkFill.style.width = pct + '%';
+                                        checkFill.className = 'mini-fill ' + resultState;
+                                    }
+                                    if (checkVal) checkVal.innerText = passed + ' / ' + totalDisplay;
+                                    const tabBadge = document.getElementById('res-tab-badge');
+                                    if (tabBadge) {
+                                        tabBadge.innerText = pct + '%';
+                                        tabBadge.className = 'tab-badge tab-badge-result ' + resultState;
+                                        tabBadge.style.display = 'inline-block';
+                                    }
+                                    advanceHowto(pct === 100 ? 4 : 3);
+
+                                    const iconBadge = document.getElementById('res-icon-badge');
+                                    if (iconBadge) iconBadge.className = 'result-modal-icon-badge ' + resultState;
+                                    const resTitle = document.getElementById('res-title');
+                                    const resSubtitle = document.getElementById('res-subtitle');
+                                    if (resTitle) {
+                                        resTitle.innerText = pct === 100 ? 'All tests passed!' : (passed + ' of ' + totalDisplay + ' tests passed');
+                                    }
+                                    if (resSubtitle) {
+                                        resSubtitle.innerText = pct === 100
+                                            ? 'Great work. You can submit when you are ready.'
+                                            : (pct > 0
+                                                ? 'Fix the failed tests below, then run Check Verify again.'
+                                                : 'None of the tests passed yet. Check the details below.');
                                     }
 
                                     const passedList = results.passedTests || [];
                                     const failedList = results.failedTests || [];
 
                                     // Surface the Results button in the content header
-                                    const vrBtn = document.getElementById('view-res-btn');
-                                    if (vrBtn) vrBtn.style.display = 'inline-flex';
 
                                     function renderTestList(el, list, isPassed) {
                                         if (!el) return;
@@ -3242,7 +2928,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                                 '</div>';
                                             }).join('');
                                         } else {
-                                            el.innerHTML = '<div style="color: var(--vscode-descriptionForeground, #64748b); font-style: normal; font-weight: 500; padding: 12px 10px; text-align: center;">No ' + (isPassed ? 'passed' : 'failed') + ' test cases</div>';
+                                            el.innerHTML = '<div class="test-empty">' + (isPassed ? 'No tests passed yet' : 'No failed tests') + '</div>';
                                         }
                                     }
 
@@ -3304,7 +2990,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                                             terminalBox.innerText = payload.full_terminal_output;
                                             terminalBox.className = 'terminal-box';
                                         } else {
-                                            terminalBox.innerText = 'No output from Terminal';
+                                            terminalBox.innerText = 'No details available.';
                                             terminalBox.className = 'terminal-box terminal-empty';
                                         }
                                     }
@@ -3315,6 +3001,7 @@ export class EduViewProvider implements vscode.WebviewViewProvider {
                         } else if (message.state === 'saved') {
                              lastSavedTimestamp = message.timestamp;
                              updateRelativeTime();
+                             advanceHowto(3);
                              setSyncStatus('synced', 'Synced');
 
                              // Also re-enable here just in case

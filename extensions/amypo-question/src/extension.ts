@@ -60,6 +60,12 @@ let API_URL: string = 'https://endpoint.amypo.ai/api';
 let GITHUB_TOKEN = '';
 let GIT_URL = '';
 
+/** Masks the GitHub token in text. Failed git commands put the full authenticated URL in their error. */
+function redactToken(text: unknown): string {
+	const str = String(text ?? '');
+	return GITHUB_TOKEN ? str.split(GITHUB_TOKEN).join('***') : str;
+}
+
 // Auto-Update
 
 /** Adds a timestamp query parameter so CDNs / proxies / HTTP caches can't return an old copy. */
@@ -790,7 +796,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				);
 				console.log('[Amypo] Full Git history fetched.');
 			} catch (err: any) {
-				console.warn('[Amypo] Background unshallow failed:', (err?.stderr ?? err?.message ?? '').toString().replace(GITHUB_TOKEN, '***'));
+				console.warn('[Amypo] Background unshallow failed:', redactToken(err?.stderr ?? err?.message));
 			} finally {
 				unshallowInProgress = false;
 			}
@@ -1086,8 +1092,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
 					console.log(`[Amypo] Cloning (attempt ${attempt}/${MAX_CLONE_RETRIES}): ${authenticatedCloneUrl.replace(GITHUB_TOKEN, '***')}`);
 
-					// Prefer shallow clone for speed and lower bandwidth; fallback to standard clone on last retry if needed
-					const cloneCmd = attempt < MAX_CLONE_RETRIES
+					// Prefer shallow clone for speed and lower bandwidth; fallback to standard clone on last retry if needed.
+					// Templates are always cloned in full: they get pushed into a new empty student repo, and a
+					// shallow clone of a multi-commit template is rejected there ("did not receive expected object").
+					const cloneCmd = attempt < MAX_CLONE_RETRIES && !isTemplate
 						? `git clone --depth 1 --single-branch "${authenticatedCloneUrl}" "${projectPath}"`
 						: `git clone "${authenticatedCloneUrl}" "${projectPath}"`;
 
@@ -1096,7 +1104,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					break;
 				} catch (cloneErr: any) {
 					lastCloneError = cloneErr;
-					const msg = cloneErr.stderr ?? cloneErr.message ?? '';
+					const msg = redactToken(cloneErr.stderr ?? cloneErr.message);
 					console.warn(`[Amypo] Clone attempt ${attempt} failed:`, msg);
 
 					if (attempt < MAX_CLONE_RETRIES && fs.existsSync(projectPath)) {
@@ -1113,6 +1121,9 @@ export async function activate(context: vscode.ExtensionContext) {
 				throw lastCloneError || new Error('Failed to clone repository after multiple attempts.');
 			}
 
+			// git clone stores the URL it was given (with the token) as origin in .git/config — replace it right away
+			await execAsync(`git remote set-url origin "${finalUrl}"`, { cwd: projectPath });
+
 			if (isTemplate && repoUrl) {
 				setInitLoader(true, 'Setting up your repository…');
 				const parts = repoUrl.replace('https://github.com/', '').split('/');
@@ -1126,21 +1137,23 @@ export async function activate(context: vscode.ExtensionContext) {
 					}
 				}
 
+				// origin keeps the plain URL; the token is only passed on each push/pull command.
+				// No `push -u`: it would store the token URL as the branch upstream in .git/config.
 				const authenticatedPushUrl = injectToken(repoUrl, GITHUB_TOKEN);
-				console.log(`[Amypo] Re-pointing template remote → ${authenticatedPushUrl.replace(GITHUB_TOKEN, '***')}`);
-				await execAsync(`git remote set-url origin "${authenticatedPushUrl}"`, { cwd: projectPath });
+				console.log(`[Amypo] Re-pointing template remote → ${repoUrl}`);
+				await execAsync(`git remote set-url origin "${repoUrl}"`, { cwd: projectPath });
 
 				try {
-					await execAsync(`git push -u "${authenticatedPushUrl}" main`, { cwd: projectPath });
+					await execAsync(`git push "${authenticatedPushUrl}" main`, { cwd: projectPath });
 					console.log('[Amypo] Template pushed to new repo successfully.');
 				} catch (pushErr: any) {
-					console.warn('[Amypo] Initial push attempt 1 failed, retrying in 2s:', pushErr.stderr ?? pushErr.message);
+					console.warn('[Amypo] Initial push attempt 1 failed, retrying in 2s:', redactToken(pushErr.stderr ?? pushErr.message));
 					await new Promise(r => setTimeout(r, 2000));
 					try {
-						await execAsync(`git push -u "${authenticatedPushUrl}" main`, { cwd: projectPath });
+						await execAsync(`git push "${authenticatedPushUrl}" main`, { cwd: projectPath });
 						console.log('[Amypo] Template pushed to new repo successfully on retry.');
 					} catch (pushErr2: any) {
-						console.warn('[Amypo] Initial push failed after retry:', pushErr2.stderr ?? pushErr2.message);
+						console.warn('[Amypo] Initial push failed after retry:', redactToken(pushErr2.stderr ?? pushErr2.message));
 					}
 				}
 
@@ -1179,8 +1192,8 @@ export async function activate(context: vscode.ExtensionContext) {
 			await startAssessmentLockdown(projectPath);
 
 		} catch (err: any) {
-			console.error('[Amypo] Initialisation error:', err.stderr ?? err.message);
-			const errMsg = err.stderr ?? err.message ?? 'unknown error';
+			console.error('[Amypo] Initialisation error:', redactToken(err.stderr ?? err.message));
+			const errMsg = redactToken(err.stderr ?? err.message ?? 'unknown error');
 			setInitLoader(false);
 			const choice = await vscode.window.showErrorMessage(
 				`Amypo: Setup failed — ${errMsg}`,
@@ -2407,8 +2420,8 @@ export async function activate(context: vscode.ExtensionContext) {
 					await execAsync(`git push "${authenticatedUrl}" main`, { cwd: workingDir });
 					lastPushedCommit = commitKey;
 				} catch (error: any) {
-					console.error('[Amypo Git] Error during push:', error);
-					const errMsg = error.stderr ?? error.message ?? 'Git push failed';
+					console.error('[Amypo Git] Error during push:', redactToken(error?.stack ?? error));
+					const errMsg = redactToken(error.stderr ?? error.message ?? 'Git push failed');
 					eduViewProvider.postMessage({
 						state: 'status',
 						type: 'error',
@@ -2442,8 +2455,8 @@ export async function activate(context: vscode.ExtensionContext) {
 					eduViewProvider.postMessage({ state: 'status', type: 'success', text: 'Pull Successful: Pulled latest changes!' });
 					console.log('[Amypo] Pull Successfully');
 				} catch (pullErr: any) {
-					console.error('[Amypo Git] Error during pull:', pullErr);
-					const errMsg = pullErr.stderr ?? pullErr.message ?? 'Git pull failed';
+					console.error('[Amypo Git] Error during pull:', redactToken(pullErr?.stack ?? pullErr));
+					const errMsg = redactToken(pullErr.stderr ?? pullErr.message ?? 'Git pull failed');
 					vscode.window.showErrorMessage(`Amypo: Failed to pull: ${errMsg}`);
 					eduViewProvider.postMessage({
 						state: 'status',
