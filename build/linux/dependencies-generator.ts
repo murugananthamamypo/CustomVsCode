@@ -43,6 +43,15 @@ export async function getDependencies(packageType: 'deb' | 'rpm', buildDir: stri
 		throw new Error('Invalid RPM arch string ' + arch);
 	}
 
+	// Chromium's dpkg-shlibdeps.pl breaks on newer build hosts (e.g. Ubuntu 26.04, dpkg 1.23).
+	// AMYPO_USE_REFERENCE_DEPS=1 skips the calculation and uses the checked-in reference list,
+	// which is what the calculation is validated against anyway.
+	if (process.env['AMYPO_USE_REFERENCE_DEPS'] === '1') {
+		return packageType === 'deb' ?
+			debianGeneratedDeps[arch as DebianArchString] :
+			rpmGeneratedDeps[arch as RpmArchString];
+	}
+
 	// Get the files for which we want to find dependencies.
 	const canAsar = false; // TODO@esm ASAR disabled in ESM
 	const nativeModulesPath = path.join(buildDir, 'resources', 'app', canAsar ? 'node_modules.asar.unpacked' : 'node_modules');
