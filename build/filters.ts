@@ -28,6 +28,7 @@ export const all = Object.freeze<string[]>([
 	'!test/**/out/**',
 	'!**/node_modules/**',
 	'!**/*.js.map',
+	'!**/*.vsix',
 ]);
 
 export const unicodeFilter = Object.freeze<string[]>([
@@ -173,6 +174,7 @@ export const copyrightFilter = Object.freeze<string[]>([
 	'!**/*.disabled',
 	'!**/*.code-workspace',
 	'!**/*.js.map',
+	'!**/*.vsix',
 	'!**/*.wasm',
 	'!**/*.tiff',
 	'!build/**/*.init',

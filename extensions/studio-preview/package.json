@@ -2,7 +2,7 @@
   "name": "amypo-browser-latest",
   "displayName": "Amypo Browser",
   "description": "High-performance Dev Server Manager with Integrated Toggle Preview & Pin Browsing.",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "enabledApiProposals": [
     "terminalDataWriteEvent"
   ],
