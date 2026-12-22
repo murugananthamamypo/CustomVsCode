@@ -64,7 +64,11 @@ export async function getDependencies(packageType: 'deb' | 'rpm', buildDir: stri
 
 	const appPath = path.join(buildDir, applicationName);
 	// Add the native modules
-	const files = findResult.stdout.toString().trimEnd().split('\n');
+	// Skip musl (Alpine) prebuilds such as @parcel/watcher-linux-x64-musl: npm installs them
+	// alongside the glibc ones, they are never loaded on deb/rpm systems, and dpkg-shlibdeps
+	// fails on them because libc.musl-*.so.1 is not in the sysroot.
+	const files = findResult.stdout.toString().trimEnd().split('\n')
+		.filter(file => !/[\\/][^\\/]*-musl[\\/]/.test(file));
 	// Add the tunnel binary.
 	if (product.tunnelApplicationName) {
 		files.push(path.join(buildDir, 'bin', product.tunnelApplicationName));
