@@ -64,7 +64,7 @@ out-build/
 /*.png
 /*.zip
 /*.out
-/build*.txt
+/build_*.txt
 /compile*.txt
 /*_out*.txt
 /run_log.txt

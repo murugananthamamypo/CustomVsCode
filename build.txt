@@ -1,0 +1,139 @@
+// to build the project
+yarn
+yarn compile
+// path -> ../VSCode-linux-x64
+yarn gulp vscode-linux-x64
+
+// system requirement for .deb
+sudo apt update
+sudo apt install fakeroot dpkg-dev
+
+// .deb
+yarn gulp vscode-linux-x64-build-deb
+
+
+ls -d ../VSCode-linux-x64
+grep -r "build-deb" gulpfile.mjs
+sudo apt install libarchive-tools
+
+
+
+# Build starts here
+# Remove carriage returns from the installed scripts
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postinst
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.prerm
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postrm
+
+# Now complete the interrupted configuration
+sudo dpkg --configure amypocoder
+
+
+# Remove the broken package
+sudo dpkg --remove amypocoder
+
+# Clean up the failed build artifacts
+sudo rm -rf /var/lib/dpkg/info/amypocoder.*
+
+
+
+# 1. Kill any hanging build processes
+killall node
+
+# 2. Deep clean: Remove all build outputs and staging areas
+rm -rf out out-build .build out-vscode out-vscode-min
+rm -rf ../VSCode-linux-x64
+
+# 3. Re-install dependencies to ensure everything is in a good state
+yarn
+
+# 4. Clean compile the project
+yarn compile
+
+# 5. Build the application folder
+yarn gulp vscode-linux-x64
+
+# 6. Build the final .deb package
+yarn gulp vscode-linux-x64-prepare-deb
+yarn gulp vscode-linux-x64-build-deb
+
+
+sudo dpkg -i .build/linux/deb/amd64/deb/amypocoder_1.113.4-1776064143_amd64.deb
+
+
+
+
+# clear cache
+
+rm -rf out out-build .build out-vscode out-vscode-min ../VSCode-linux-x64 && ls -d out out-build .build out-vscode out-vscode-min ../VSCode-linux-x64 2>/dev/null || echo "Cleaned successfully"
+
+
+mac:
+
+# Install dependencies
+npm install
+
+# Compile the project
+npm run compile
+
+# Build the application
+npm run gulp vscode-darwin-arm64
+
+mkdir -p dmg-out
+VSCODE_ARCH=arm64 VSCODE_QUALITY=stable npx ts-node build/darwin/create-dmg.ts .. ./dmg-out
+open ../VSCode-darwin-arm64/AmypoCoder.app
+open ../VSCode-darwin-arm64/AmypoCoder.app
+rm -f /var/folders/3q/vwpjxj355719x_tlkl8s03_w0000gq/T/amypocoder_mac.lock
+/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -dump | grep -B 2 -A 5 "amypocoder:"
+	/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -u /Users/dev/Documents/Amypo/projects/CustomVsCode/.build/electron/AmypoCoder.app
+for production
+/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -u /Users/dev/Documents/Amypo/projects/VSCode-darwin-arm64/AmypoCoder.app
+
+
+
+Window
+# 1. Install dependencies
+npm install
+
+# 2. Compile TypeScript files
+npm run compile
+
+# 3. Build the Windows x64 executable package
+npm run gulp vscode-win32-x64
+# used this instead of above in sena lap
+npm run gulp vscode-win32-x64-min
+npm run gulp vscode-win32-x64-user-setup
+npm run gulp vscode-win32-x64-system-setup
+
+# User Installer (.exe)
+yarn gulp vscode-win32-x64-user-setup
+
+# System-wide Installer (.exe)
+yarn gulp vscode-win32-x64-system-setup
+
+
+
+Student / Faculty builds
+# Student build (default): window is hidden from screenshots and screen sharing (Google Meet etc.)
+# Faculty build: screen sharing allowed for teaching
+# Status bar shows "Screen Share: Blocked" (student) or "Screen Share: Allowed" (faculty)
+# Note: Linux cannot hide a window from screen sharing, so this only fully applies on Windows/macOS
+
+# Windows (PowerShell) - Student
+Remove-Item Env:AMYPO_BUILD_VARIANT -ErrorAction SilentlyContinue
+npm run gulp vscode-win32-x64
+npm run gulp vscode-win32-x64-user-setup
+
+# Windows (PowerShell) - Faculty
+$env:AMYPO_BUILD_VARIANT="faculty"
+npm run gulp vscode-win32-x64
+npm run gulp vscode-win32-x64-user-setup
+# the variable stays set in this PowerShell window - close it or clear it before a student build
+Remove-Item Env:AMYPO_BUILD_VARIANT
+
+# Linux / mac - Faculty (student = same command without AMYPO_BUILD_VARIANT)
+AMYPO_BUILD_VARIANT=faculty yarn gulp vscode-linux-x64
+AMYPO_BUILD_VARIANT=faculty npm run gulp vscode-darwin-arm64
+
+# Check a finished build: open resources/app/product.json
+# "amypoContentProtection": true  -> student
+# "amypoContentProtection": false -> faculty
