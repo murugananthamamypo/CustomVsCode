@@ -4,12 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 // Increase max listeners for event emitters
+import * as cp from 'child_process';
 import { EventEmitter } from 'events';
 EventEmitter.defaultMaxListeners = 100;
 
 import es from 'event-stream';
 import fancyLog from 'fancy-log';
 import glob from 'glob';
+import * as fs from 'fs';
 import gulp from 'gulp';
 import filter from 'gulp-filter';
 import plumber from 'gulp-plumber';
@@ -268,10 +270,38 @@ const bundleMarketplaceExtensionsBuildTask = task.define('bundle-marketplace-ext
 ));
 
 /**
+ * Amypo extensions are packaged as-is (no esbuild.mts), so build them with their own
+ * scripts first. Otherwise a stale or missing out/ folder ends up in the product.
+ */
+const amypoExtensions = ['amypo-question', 'studio-preview'];
+
+function runInExtension(command: string, cwd: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		fancyLog(`[amypo] ${path.basename(cwd)}: ${command}`);
+		// shell: true so `npm` resolves to npm.cmd on Windows
+		const proc = cp.spawn(command, { cwd, shell: true, stdio: 'inherit' });
+		proc.on('error', reject);
+		proc.on('exit', code => code === 0 ? resolve() : reject(new Error(`[amypo] ${path.basename(cwd)}: '${command}' failed with exit code ${code}`)));
+	});
+}
+
+export const buildAmypoExtensionsTask = task.define('build-amypo-extensions', async () => {
+	for (const name of amypoExtensions) {
+		const cwd = path.join(root, 'extensions', name);
+		if (!fs.existsSync(path.join(cwd, 'node_modules'))) {
+			await runInExtension('npm ci', cwd);
+		}
+		await runInExtension('npm run compile', cwd);
+	}
+});
+gulp.task(buildAmypoExtensionsTask);
+
+/**
  * Compiles the non-native extensions for the build
  * @note this does not clean the directory ahead of it. See {@link cleanExtensionsBuildTask} for that.
  */
 export const compileNonNativeExtensionsBuildTask = task.define('compile-non-native-extensions-build', task.series(
+	buildAmypoExtensionsTask,
 	bundleMarketplaceExtensionsBuildTask,
 	task.define('bundle-non-native-extensions-build', () => ext.packageNonNativeLocalExtensionsStream(false, false).pipe(gulp.dest('.build')))
 ));
@@ -290,6 +320,7 @@ gulp.task(compileNativeExtensionsBuildTask);
  */
 export const compileAllExtensionsBuildTask = task.define('compile-extensions-build', task.series(
 	cleanExtensionsBuildTask,
+	buildAmypoExtensionsTask,
 	bundleMarketplaceExtensionsBuildTask,
 	task.define('bundle-extensions-build', () => ext.packageAllLocalExtensionsStream(false, false).pipe(gulp.dest('.build'))),
 ));

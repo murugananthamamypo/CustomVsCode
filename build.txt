@@ -37,11 +37,10 @@ Notes
 # Install dependencies
 npm install
 
-# amypo-question extension is not installed automatically - do it once
-cd extensions/amypo-question
-npm ci
-npm run compile
-cd ../..
+# Amypo extensions (amypo-question, studio-preview = amypo-browser) are built
+# automatically by every packaging command below (npm ci if needed + npm run compile).
+# To build only them:
+npm run gulp build-amypo-extensions
 
 # Compile the project
 npm run compile

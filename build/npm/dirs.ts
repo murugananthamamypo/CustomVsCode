@@ -43,6 +43,7 @@ export const dirs = [
 	'extensions/references-view',
 	'extensions/search-result',
 	'extensions/simple-browser',
+	'extensions/amypo-question',
 	'extensions/studio-preview',
 	'extensions/tunnel-forwarding',
 	'extensions/terminal-suggest',
