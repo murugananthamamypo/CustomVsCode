@@ -26,6 +26,7 @@ import { isLaunchedFromCli } from '../../environment/node/argvHelper.js';
 import { IFileService } from '../../files/common/files.js';
 import { ILifecycleMainService } from '../../lifecycle/electron-main/lifecycleMainService.js';
 import { ILogService } from '../../log/common/log.js';
+import product from '../../product/common/product.js';
 import { IProductService } from '../../product/common/productService.js';
 import { IIPCObjectUrl, IProtocolMainService } from '../../protocol/electron-main/protocol.js';
 import { resolveMarketplaceHeaders } from '../../externalServices/common/marketplace.js';
@@ -625,7 +626,7 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 
 	private registerLinuxScreenshotBlock(): void {
 		// Faculty builds allow screenshots and screen sharing for teaching
-		if (!isLinux || this.productService.amypoContentProtection === false) {
+		if (!isLinux || product.amypoContentProtection === false) {
 			return;
 		}
 
