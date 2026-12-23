@@ -1,139 +1,198 @@
-// to build the project
-yarn
-yarn compile
-// path -> ../VSCode-linux-x64
-yarn gulp vscode-linux-x64
+================================================================================
+AmypoCoder - Build & Run Commands
+================================================================================
 
-// system requirement for .deb
-sudo apt update
-sudo apt install fakeroot dpkg-dev
+Contents
+	1. Requirements
+	2. Common setup (all platforms)
+	3. Linux  (.deb)
+	4. macOS  (.app / .dmg)
+	5. Windows (.exe installer)
+	6. Student / Faculty builds
+	7. Clean build
+	8. Troubleshooting
 
-// .deb
-yarn gulp vscode-linux-x64-build-deb
-
-
-ls -d ../VSCode-linux-x64
-grep -r "build-deb" gulpfile.mjs
-sudo apt install libarchive-tools
-
-
-
-# Build starts here
-# Remove carriage returns from the installed scripts
-sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postinst
-sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.prerm
-sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postrm
-
-# Now complete the interrupted configuration
-sudo dpkg --configure amypocoder
+Notes
+	- Use npm, not yarn. `yarn install` is blocked by the repo's preinstall check.
+	- Run every command from the repo root unless stated otherwise.
+	- Build output goes NEXT TO the repo, e.g. ../VSCode-linux-x64
 
 
-# Remove the broken package
-sudo dpkg --remove amypocoder
+================================================================================
+1. Requirements
+================================================================================
 
-# Clean up the failed build artifacts
-sudo rm -rf /var/lib/dpkg/info/amypocoder.*
-
-
-
-# 1. Kill any hanging build processes
-killall node
-
-# 2. Deep clean: Remove all build outputs and staging areas
-rm -rf out out-build .build out-vscode out-vscode-min
-rm -rf ../VSCode-linux-x64
-
-# 3. Re-install dependencies to ensure everything is in a good state
-yarn
-
-# 4. Clean compile the project
-yarn compile
-
-# 5. Build the application folder
-yarn gulp vscode-linux-x64
-
-# 6. Build the final .deb package
-yarn gulp vscode-linux-x64-prepare-deb
-yarn gulp vscode-linux-x64-build-deb
+- Node.js 22.22.1 (see .nvmrc; with nvm:  nvm install && nvm use)
+- Git
+- Linux : sudo apt update
+	sudo apt install fakeroot dpkg-dev libarchive-tools
+- macOS : Xcode command line tools  (xcode-select --install)
+- Windows: Visual Studio Build Tools (C++ workload), Python 3
 
 
-sudo dpkg -i .build/linux/deb/amd64/deb/amypocoder_1.113.4-1776064143_amd64.deb
-
-
-
-
-# clear cache
-
-rm -rf out out-build .build out-vscode out-vscode-min ../VSCode-linux-x64 && ls -d out out-build .build out-vscode out-vscode-min ../VSCode-linux-x64 2>/dev/null || echo "Cleaned successfully"
-
-
-mac:
+================================================================================
+2. Common setup (all platforms)
+================================================================================
 
 # Install dependencies
 npm install
 
+# amypo-question extension is not installed automatically - do it once
+cd extensions/amypo-question
+npm ci
+npm run compile
+cd ../..
+
 # Compile the project
 npm run compile
 
-# Build the application
-npm run gulp vscode-darwin-arm64
+# Run from source (development, no packaging)
+./scripts/code.sh          # Linux / macOS
+.\scripts\code.bat         # Windows
 
+
+================================================================================
+3. Linux (.deb)
+================================================================================
+
+# Build the application folder  ->  ../VSCode-linux-x64
+npm run gulp vscode-linux-x64
+
+# Build the .deb package (prepare first, then build)
+npm run gulp vscode-linux-x64-prepare-deb
+npm run gulp vscode-linux-x64-build-deb
+
+# Output
+ls .build/linux/deb/amd64/deb/
+
+# Install
+sudo dpkg -i .build/linux/deb/amd64/deb/amypocoder_*_amd64.deb
+
+
+================================================================================
+4. macOS (.app / .dmg)  - Apple Silicon
+================================================================================
+
+# Repo was committed from Windows, so shell scripts lose the executable bit
+chmod +x resources/darwin/bin/code.sh extensions/git/src/*.sh src/vs/base/node/*.sh scripts/*.sh
+
+# Newer Xcode fails compiling @vscode/spdlog - install with this flag instead of plain npm install
+export CXXFLAGS="-DFMT_CONSTEVAL="
+npm ci
+
+# Build the app  ->  ../VSCode-darwin-arm64/AmypoCoder.app
+npm run gulp vscode-darwin-arm64-min
+
+# Create the DMG
 mkdir -p dmg-out
 VSCODE_ARCH=arm64 VSCODE_QUALITY=stable npx ts-node build/darwin/create-dmg.ts .. ./dmg-out
+
+# Open the built app
 open ../VSCode-darwin-arm64/AmypoCoder.app
-open ../VSCode-darwin-arm64/AmypoCoder.app
-rm -f /var/folders/3q/vwpjxj355719x_tlkl8s03_w0000gq/T/amypocoder_mac.lock
-/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -dump | grep -B 2 -A 5 "amypocoder:"
-	/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -u /Users/dev/Documents/Amypo/projects/CustomVsCode/.build/electron/AmypoCoder.app
-for production
-/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister -u /Users/dev/Documents/Amypo/projects/VSCode-darwin-arm64/AmypoCoder.app
+
+# The app is not signed with an Apple Developer ID - users must allow it in
+# System Settings > Privacy & Security > "Open Anyway"
 
 
+================================================================================
+5. Windows (.exe installer)
+================================================================================
 
-Window
-# 1. Install dependencies
-npm install
-
-# 2. Compile TypeScript files
-npm run compile
-
-# 3. Build the Windows x64 executable package
-npm run gulp vscode-win32-x64
-# used this instead of above in sena lap
+# Build the application folder  ->  ..\VSCode-win32-x64
 npm run gulp vscode-win32-x64-min
-npm run gulp vscode-win32-x64-user-setup
-npm run gulp vscode-win32-x64-system-setup
+#   (use vscode-win32-x64 instead of -min if the minified build fails)
 
-# User Installer (.exe)
-yarn gulp vscode-win32-x64-user-setup
+# Installer - pick one
+npm run gulp vscode-win32-x64-user-setup       # per-user install, no admin needed
+npm run gulp vscode-win32-x64-system-setup     # all users, needs admin
 
-# System-wide Installer (.exe)
-yarn gulp vscode-win32-x64-system-setup
+# Output
+#   .build\win32-x64\user-setup\AmypoCoderSetup.exe
+#   .build\win32-x64\system-setup\AmypoCoderSetup.exe
 
 
+================================================================================
+6. Student / Faculty builds
+================================================================================
 
-Student / Faculty builds
-# Student build (default): window is hidden from screenshots and screen sharing (Google Meet etc.)
-# Faculty build: screen sharing allowed for teaching
-# Status bar shows "Screen Share: Blocked" (student) or "Screen Share: Allowed" (faculty)
-# Note: Linux cannot hide a window from screen sharing, so this only fully applies on Windows/macOS
+Student build (default): window is hidden from screenshots and screen sharing (Google Meet etc.)
+Faculty build: screen sharing allowed, for teaching
+
+The status bar shows "Screen Share: Blocked" (student) or
+"Screen Share: Allowed" (faculty).
+
+Linux cannot hide a window from screen sharing - this only fully applies on
+Windows and macOS. On Linux the student build only disables the screenshot keys.
 
 # Windows (PowerShell) - Student
 Remove-Item Env:AMYPO_BUILD_VARIANT -ErrorAction SilentlyContinue
-npm run gulp vscode-win32-x64
+npm run gulp vscode-win32-x64-min
 npm run gulp vscode-win32-x64-user-setup
 
 # Windows (PowerShell) - Faculty
 $env:AMYPO_BUILD_VARIANT="faculty"
-npm run gulp vscode-win32-x64
+npm run gulp vscode-win32-x64-min
 npm run gulp vscode-win32-x64-user-setup
-# the variable stays set in this PowerShell window - close it or clear it before a student build
-Remove-Item Env:AMYPO_BUILD_VARIANT
+Remove-Item Env:AMYPO_BUILD_VARIANT     # IMPORTANT: clear it before any student build
 
-# Linux / mac - Faculty (student = same command without AMYPO_BUILD_VARIANT)
-AMYPO_BUILD_VARIANT=faculty yarn gulp vscode-linux-x64
-AMYPO_BUILD_VARIANT=faculty npm run gulp vscode-darwin-arm64
+# Linux / macOS - Faculty  (Student = same command without AMYPO_BUILD_VARIANT)
+AMYPO_BUILD_VARIANT=faculty npm run gulp vscode-linux-x64
+AMYPO_BUILD_VARIANT=faculty npm run gulp vscode-darwin-arm64-min
 
-# Check a finished build: open resources/app/product.json
-# "amypoContentProtection": true  -> student
-# "amypoContentProtection": false -> faculty
+# Check a finished build: open resources/app/product.json inside the build folder
+#   "amypoContentProtection": true   ->  Student
+#   "amypoContentProtection": false  ->  Faculty
+
+
+================================================================================
+7. Clean build
+================================================================================
+
+# 1. Stop any hanging build processes
+killall node                       # Linux / macOS
+taskkill /F /IM node.exe           # Windows
+
+# 2. Remove build outputs (pick your platform's folder)
+rm -rf out out-build out-vscode out-vscode-min .build
+rm -rf ../VSCode-linux-x64 ../VSCode-darwin-arm64 ../VSCode-win32-x64
+
+# 3. Reinstall and compile
+npm install
+npm run compile
+
+# 4. Then rebuild using your platform's section above
+
+
+================================================================================
+8. Troubleshooting
+================================================================================
+
+--- Linux: .deb install fails / dpkg stuck on amypocoder ---------------------
+
+# Scripts saved with Windows line endings (\r) - strip them
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postinst
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.prerm
+sudo sed -i 's/\r$//' /var/lib/dpkg/info/amypocoder.postrm
+
+# Finish the interrupted install
+sudo dpkg --configure amypocoder
+
+# If that still fails: remove the broken package and its leftovers
+sudo dpkg --remove amypocoder
+sudo rm -rf /var/lib/dpkg/info/amypocoder.*
+
+--- macOS: "AmypoCoder is already running" but no window ---------------------
+
+# Remove the stale lock file
+rm -f "$TMPDIR"amypocoder_mac.lock
+
+--- macOS: amypo:// links open the wrong app ---------------------------------
+
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister
+
+# See which apps are registered for amypo://
+$LSREGISTER -dump | grep -B 2 -A 5 "amypocoder:"
+
+# Unregister the development copy, keep the production one
+$LSREGISTER -u <repo>/.build/electron/AmypoCoder.app
+$LSREGISTER -u ../VSCode-darwin-arm64/AmypoCoder.app     # only if removing production too
