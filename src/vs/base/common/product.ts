@@ -96,6 +96,7 @@ export interface IProductConfiguration {
 	readonly target?: string;
 	readonly amypoAppVersion?: string;
 	readonly amypoUpdateUrl?: string;
+	readonly amypoContentProtection?: boolean;
 	readonly nlsCoreBaseUrl?: string;
 
 	readonly settingsSearchBuildId?: number;

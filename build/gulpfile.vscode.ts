@@ -385,7 +385,11 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 
 		let productJsonContents: string;
 		const productJsonStream = gulp.src(['product.json'], { base: '.' })
-			.pipe(jsonEditor({ commit, date: readISODate(out), checksums, version }))
+			.pipe(jsonEditor({
+				commit, date: readISODate(out), checksums, version,
+				// Amypo: student builds (default) block screen capture; faculty builds allow it for teaching
+				amypoContentProtection: process.env['AMYPO_BUILD_VARIANT'] !== 'faculty'
+			}))
 			.pipe(es.through(function (file) {
 				productJsonContents = file.contents.toString();
 				this.emit('data', file);

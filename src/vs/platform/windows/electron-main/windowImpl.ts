@@ -329,7 +329,7 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 		this.setFullScreen(true, true);
 		this._win?.show();
 
-		// 🍏 macOS Core Fix: Deferred fullscreen check to handle Electron/macOS native transition issue on hidden windows
+		// macOS Core Fix: Deferred fullscreen check to handle Electron/macOS native transition issue on hidden windows
 		if (isMacintosh) {
 			setTimeout(() => {
 				if (this._win && !this.isFullScreen) {
@@ -619,12 +619,13 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 
 	//#endregion
 
-	private linuxClipboardInterval: any = null;
+	private linuxClipboardInterval: ReturnType<typeof setInterval> | null = null;
 	private linuxGSettingsBackups: { schema: string; key: string; originalValue: string }[] = [];
 	private linuxXmodmapBackup: string | null = null;
 
 	private registerLinuxScreenshotBlock(): void {
-		if (!isLinux) {
+		// Faculty builds allow screenshots and screen sharing for teaching
+		if (!isLinux || this.productService.amypoContentProtection === false) {
 			return;
 		}
 
@@ -889,9 +890,12 @@ export class CodeWindow extends BaseWindow implements ICodeWindow {
 			}
 			mark('code/didCreateCodeBrowserWindow');
 
-			// ✅ Amypo Security: Prevent OS-level screenshots and screen recording
-			// This renders the window as a black box in Snipping Tool/OBS
-			this._win.setContentProtection(true);
+			// Amypo Security: Prevent OS-level screenshots and screen recording
+			// This renders the window as a black box in Snipping Tool/OBS/Meet (Windows & macOS only).
+			// Faculty builds set `amypoContentProtection: false` so the window can be screen shared.
+			if (this.productService.amypoContentProtection !== false) {
+				this._win.setContentProtection(true);
+			}
 
 			this._id = this._win.id;
 			this.setWin(this._win, options);

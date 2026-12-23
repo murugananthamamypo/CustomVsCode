@@ -300,6 +300,9 @@ import './contrib/externalUriOpener/common/externalUriOpener.contribution.js';
 import './contrib/extensions/browser/extensions.contribution.js';
 import './contrib/extensions/browser/extensionsViewlet.js';
 
+// Amypo
+import './contrib/amypo/browser/amypoScreenShare.contribution.js';
+
 // Output View
 import './contrib/output/browser/output.contribution.js';
 import './contrib/output/browser/outputView.js';
