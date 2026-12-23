@@ -57,3 +57,18 @@ out-vscode-min/
 scripts/code.sh
 scripts/code.sh
 out-build/
+
+# Local leftovers (logs, backups, screenshots, env dumps) at the repo root
+*.bak
+/yarn backup
+/*.png
+/*.zip
+/*.out
+/build*.txt
+/compile*.txt
+/*_out*.txt
+/run_log.txt
+/diff_*.txt
+/env_*.json
+/test_*.ts
+/test-*.cjs
