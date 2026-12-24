@@ -29,6 +29,14 @@ npm ci
 npm run gulp vscode-darwin-arm64-min
 Output: ../VSCode-darwin-arm64/AmypoCoder.app
 
+macOS (.dmg, optional - run after the build above):
+Needs git and Python 3.10+ (installed via Homebrew if missing).
+VSCODE_ARCH=arm64 VSCODE_QUALITY=stable node build/darwin/create-dmg.ts .. ./dmg-out
+Output: ./dmg-out/VSCode-darwin-arm64.dmg
+
+macOS app is not code-signed. On other Macs, right-click > Open, or run:
+xattr -cr /Applications/AmypoCoder.app
+
 
 3. STUDENT / FACULTY BUILD
 --------------------------
