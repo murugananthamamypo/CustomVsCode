@@ -72,3 +72,5 @@ out-build/
 /env_*.json
 /test_*.ts
 /test-*.cjs
+build/darwin/.dmgbuild/
+dmg-out/
